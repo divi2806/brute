@@ -1,0 +1,19 @@
+{
+  "name": "brute-perps-workspace",
+  "private": true,
+  "scripts": {
+    "build": "anchor build",
+    "test:anchor": "anchor test --skip-deploy",
+    "app:dev": "npm --prefix app run dev",
+    "app:build": "npm --prefix app run build",
+    "app:lint": "npm --prefix app run lint"
+  },
+  "devDependencies": {
+    "@coral-xyz/anchor": "^0.31.1",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4",
+    "@types/node": "^25.9.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}
