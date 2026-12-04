@@ -1,0 +1,31 @@
+{
+  "apple": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/apple.svg",
+    "brand": "https://www.apple.com"
+  },
+  "tesla": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/tesla.svg",
+    "brand": "https://www.tesla.com/tesla-gallery"
+  },
+  "bitcoin": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/bitcoin.svg",
+    "brand": "https://bitcoin.org"
+  },
+  "ethereum": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/ethereum.svg",
+    "brand": "https://ethereum.org/en/assets/"
+  },
+  "solana": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/solana.svg",
+    "brand": "https://solana.com/branding"
+  },
+  "euro": {
+    "source": "https://github.com/spothq/cryptocurrency-icons/blob/master/svg/black/eur.svg"
+  },
+  "gold": {
+    "symbol": "Au"
+  },
+  "silver": {
+    "symbol": "Ag"
+  }
+}
