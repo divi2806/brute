@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TradeEventType {
+  POSITION_OPENED
+  POSITION_CLOSED
+  POSITION_LIQUIDATED
+  COLLATERAL_DEPOSITED
+  COLLATERAL_WITHDRAWN
+}
+
+enum TriggerOrderType {
+  TAKE_PROFIT
+  STOP_LOSS
+}
+
+enum TriggerOrderSide {
+  LONG
+  SHORT
+}
+
+enum TriggerOrderStatus {
+  ACTIVE
+  TRIGGERED
+  CANCELLED
+  FAILED
+}
+
+model IndexedSignature {
+  signature String   @id
+  slot      BigInt
+  blockTime DateTime?
+  status    String
+  indexedAt DateTime @default(now())
+}
+
+model TradeEvent {
+  id                 String         @id @default(cuid())
+  signature          String
+  slot               BigInt
+  logIndex           Int
+  eventType          TradeEventType
+  owner              String?
+  market             String?
+  marketSymbol       String?
+  position           String?
+  side               String?
+  sizeUsd            Decimal?       @db.Decimal(20, 6)
+  collateralUsd      Decimal?       @db.Decimal(20, 6)
+  feeUsd             Decimal?       @db.Decimal(20, 6)
+  entryPrice         Decimal?       @db.Decimal(20, 6)
+  exitPrice          Decimal?       @db.Decimal(20, 6)
+  pnlUsd             Decimal?       @db.Decimal(20, 6)
+  fundingUsd         Decimal?       @db.Decimal(20, 6)
+  settlementUsd      Decimal?       @db.Decimal(20, 6)
+  amount             Decimal?       @db.Decimal(20, 6)
+  keeper             String?
+  closedBy           String?
+  raw                Json
+  blockTime          DateTime?
+  createdAt          DateTime       @default(now())
+
+  @@unique([signature, logIndex])
+  @@index([owner, createdAt])
+  @@index([marketSymbol, createdAt])
+  @@index([eventType, createdAt])
+}
+
+model TriggerOrder {
+  id                String             @id @default(cuid())
+  owner             String
+  marketKey         String
+  marketSymbol      String
+  type              TriggerOrderType
+  side              TriggerOrderSide
+  triggerPrice      Decimal            @db.Decimal(20, 6)
+  sizeUsd           Decimal?           @db.Decimal(20, 6)
+  status            TriggerOrderStatus @default(ACTIVE)
+  position          String?
+  createdSignature  String?
+  executedSignature String?
+  failureReason     String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  triggeredAt       DateTime?
+
+  @@index([owner, status])
+  @@index([marketKey, status])
+}
+
+model IndexerProgress {
+  programId String @id
+  signature String
+  checkedAt DateTime @default(now())
+}
+
+model FaucetClaim {
+  owner String @id
+  claimedAt DateTime @default(now())
+
+  @@index([claimedAt])
+}
+
+model WorkerHeartbeat {
+  programId String
+  role String
+  checkedAt DateTime @default(now())
+
+  @@id([programId, role])
+}
