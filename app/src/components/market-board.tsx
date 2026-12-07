@@ -12,7 +12,8 @@ import {
 import { loadMarketHistory } from "@/lib/market-history";
 import { marketPath } from "@/lib/market-path";
 import { formatUsd } from "@/lib/utils";
-import { useMarketData } from "./market-data";
+import { openingStatus } from "@/lib/market-snapshot";
+import { useMarketClock, useMarketData } from "./market-data";
 
 const featured = ["BTCUSD", "ETHUSD", "SOLUSD", "XAUUSD"].map((key) =>
   MARKETS.find((market) => market.key === key)!,
@@ -76,7 +77,8 @@ function Sparkline({ candles }: { candles: Candle[] }) {
 }
 
 function FeaturedCard({ market }: { market: MarketConfig }) {
-  const { prices } = useMarketData();
+  const { prices, interest } = useMarketData();
+  const rules = interest[market.key];
   const [history, setHistory] = useState<Awaited<
     ReturnType<typeof loadMarketHistory>
   > | null>(null);
@@ -111,7 +113,7 @@ function FeaturedCard({ market }: { market: MarketConfig }) {
         ) : (
           <div className="contract-term">
             <span>Maintenance margin</span>
-            <b>{market.maintMarginBps / 100}%</b>
+            <b>{rules ? rules.maintenanceBps / 100 + "%" : "—"}</b>
           </div>
         )}
         <div className="featured-price">
@@ -121,7 +123,7 @@ function FeaturedCard({ market }: { market: MarketConfig }) {
             </small>
             <b>{price ? formatUsd(price) : "—"}</b>
           </div>
-          <em>{market.maxLeverage}×</em>
+          <em>{rules ? rules.maxLeverage + "×" : "—"}</em>
         </div>
       </Link>
     </article>
@@ -157,7 +159,8 @@ export function MarketBoard({
   category?: string;
   watchlist: boolean;
 }) {
-  const { favorites, prices } = useMarketData();
+  const { favorites, prices, interest } = useMarketData();
+  const now = useMarketClock();
   const [query, setQuery] = useState("");
   const asset = categories.find(
     (value) => value.toLowerCase() === category?.toLowerCase(),
@@ -239,15 +242,15 @@ export function MarketBoard({
                 <img src={market.icon} alt="" />
                 <span>
                   <strong>{market.name}</strong>
-                  <small>{market.symbol}</small>
+                  <small>{market.symbol} · {openingStatus(interest[market.key], now)}</small>
                 </span>
               </span>
               <span>{market.category}</span>
               <span>
                 {prices[market.key] ? formatUsd(prices[market.key].price) : "—"}
               </span>
-              <span>{market.maxLeverage}×</span>
-              <span>{market.takerFeeBps / 100}%</span>
+              <span>{interest[market.key] ? interest[market.key].maxLeverage + "×" : "—"}</span>
+              <span>{interest[market.key] ? interest[market.key].feeBps / 100 + "%" : "—"}</span>
               <ArrowUpRight size={15} />
             </Link>
             <Favorite market={market} />

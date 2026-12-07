@@ -26,6 +26,7 @@ export function usableSettlementQuote(
     !!quote &&
     now - quote.publishTime <= 60 &&
     now - quote.publishTime >= -2 &&
+    Number.isFinite(quote.price) &&
     quote.price > 0 &&
     quote.conf !== undefined &&
     Number.isFinite(quote.conf) &&
@@ -46,6 +47,12 @@ export type Interest = {
   oracle: OracleQuote | null;
   checkedAt: number;
 };
+
+export function openingStatus(market: Interest | undefined, now: number) {
+  if (!market || now * 1000 - market.checkedAt >= 60000) return "Unavailable";
+  if (!market.active || market.paused) return "Paused";
+  return usableSettlementQuote(market.oracle, now) ? "Live" : "Awaiting oracle";
+}
 
 function oracleQuote(
   account: AccountInfo<Buffer> | null,

@@ -8,15 +8,15 @@ import { useMarketData } from "./market-data";
 import { PortfolioPage } from "./portfolio";
 
 export function AccountPortfolio() {
-  const { wallet, connection, internalCollateral, refreshAccount } =
+  const { wallet, connection, internalCollateral, balanceReady, refreshAccount } =
     useCollateral();
-  const { prices } = useMarketData();
+  const { interest } = useMarketData();
   const router = useRouter();
   if (wallet)
     return (
       <PortfolioPage
         key={wallet.publicKey.toBase58()}
-        {...{ wallet, connection, internalCollateral, prices }}
+        {...{ wallet, connection, internalCollateral, balanceReady, interest }}
         onNavigate={(tab) => router.push("/" + tab)}
         onRefresh={refreshAccount}
       />

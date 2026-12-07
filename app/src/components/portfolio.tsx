@@ -1,19 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import { type Interest, usableSettlementQuote } from "@/lib/market-snapshot";
+import { useMarketClock } from "./market-data";
 import { marketPath } from "@/lib/market-path";
 import React, { useEffect, useState, useCallback, useMemo } from "react";
-import { Connection, PublicKey } from "@solana/web3.js";
+import { Connection } from "@solana/web3.js";
 import type { AnchorWallet } from "@solana/wallet-adapter-react";
 import { getProgram, pdas, closeBrutePosition, withdrawBrute, BRUTE_MINT } from "@/lib/brute-client";
-import { MARKETS, getMarketStatus, type MarketConfig } from "@/lib/feeds";
+import { MARKETS, type MarketConfig } from "@/lib/feeds";
 import { formatBrute, formatUsd, MICRO, truncateAddress } from "@/lib/utils";
 import { Coins, Loader2, ArrowUpRight, TrendingUp, ShieldAlert, Award } from "lucide-react";
 
 interface PortfolioProps {
   connection: Connection;
   wallet: AnchorWallet;
-  prices: Record<string, { price: number; publishTime?: number }>;
+  interest: Record<string, Interest>;
+  balanceReady: boolean;
   internalCollateral: number;
   onNavigate: (tab: "trade" | "portfolio") => void;
   onRefresh: () => Promise<void>;
@@ -26,13 +29,14 @@ type UIPosition = {
   collateralUsd: number;
   entryPrice: number;
   openedAt: number;
-  liqPrice: number;
+
 };
 
 export function PortfolioPage({
   connection,
   wallet,
-  prices,
+  interest,
+  balanceReady,
   internalCollateral,
   onNavigate,
   onRefresh,
@@ -41,17 +45,22 @@ export function PortfolioPage({
   const [subTab, setSubTab] = useState<"all" | "activity" | "highlights">("all");
   
   const [accountPositions, setPositions] = useState<UIPosition[]>([]);
+  const now = useMarketClock();
   const positions = useMemo(() => accountPositions.map(position => {
-    const currentPrice = prices[position.market.key]?.price ?? position.entryPrice;
-    const move = (currentPrice - position.entryPrice) / position.entryPrice;
-    const pnl = position.sizeUsd * move * (position.side === "long" ? 1 : -1);
-    return { ...position, currentPrice, pnl, pnlPercent: (pnl / position.collateralUsd) * 100 };
-  }), [accountPositions, prices]);
+    const market = interest[position.market.key];
+    const quote = market?.oracle;
+    const currentPrice = usableSettlementQuote(quote, now) ? quote.price : null;
+    const sign = position.side === "long" ? 1 : -1;
+    const pnl = currentPrice === null ? null : sign * position.sizeUsd * (currentPrice / position.entryPrice - 1);
+    const liqPrice = market ? Math.max(0, position.entryPrice * (1 - sign * (position.collateralUsd / position.sizeUsd - market.maintenanceBps / 10000))) : null;
+    return { ...position, currentPrice, pnl, liqPrice };
+  }), [accountPositions, interest, now]);
+  const [positionsReady, setPositionsReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [closingKey, setClosingKey] = useState<string | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState("100");
   const [withdrawing, setWithdrawing] = useState(false);
-  const [activity, setActivity] = useState<any[]>([]);
+  const [activity, setActivity] = useState<any[] | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const fetchPositions = useCallback(async () => {
@@ -60,51 +69,22 @@ export function PortfolioPage({
     setErrorMsg(null);
     try {
       const program = getProgram(connection, wallet);
+      const addresses = MARKETS.map(market => pdas.position(wallet.publicKey, pdas.market(market)));
+      const accounts = await (program.account as any).position.fetchMultiple(addresses);
       const fetched: UIPosition[] = [];
-
-      await Promise.all(
-        MARKETS.map(async (market) => {
-          const marketPda = pdas.market(market);
-          const posPda = pdas.position(wallet.publicKey, marketPda);
-
-          try {
-            const posData = await (program.account as any).position.fetch(posPda);
-            if (posData) {
-              const side = posData.side === 0 ? "long" : "short";
-              const sizeUsd = Number(posData.sizeUsd) / MICRO;
-              const collateralUsd = Number(posData.collateralUsd) / MICRO;
-              const entryPrice = Number(posData.entryPriceMicroUsd) / MICRO;
-              
-              const maintMarginRatio = market.maintMarginBps / 10000;
-              const requiredMargin = sizeUsd * maintMarginRatio;
-              // Long: LiqPrice = EntryPrice * (1 - (Collateral - RequiredMargin) / Size)
-              // Short: LiqPrice = EntryPrice * (1 + (Collateral - RequiredMargin) / Size)
-              let liqPrice = 0;
-              if (side === "long") {
-                liqPrice = entryPrice * (1 - (collateralUsd - requiredMargin) / sizeUsd);
-                if (liqPrice < 0) liqPrice = 0;
-              } else {
-                liqPrice = entryPrice * (1 + (collateralUsd - requiredMargin) / sizeUsd);
-              }
-
-              fetched.push({
-                market,
-                side,
-                sizeUsd,
-                collateralUsd,
-                entryPrice,
-                openedAt: Number(posData.openedAt),
-                liqPrice,
-              });
-            }
-          } catch {
-            // Position does not exist, ignore
-          }
-        })
-      );
-
+      for (const [index, market] of MARKETS.entries()) {
+        const position = accounts[index];
+        if (!position) continue;
+        fetched.push({
+          market, side: position.side === 0 ? "long" : "short",
+          sizeUsd: Number(position.sizeUsd) / MICRO, collateralUsd: Number(position.collateralUsd) / MICRO,
+          entryPrice: Number(position.entryPriceMicroUsd) / MICRO, openedAt: Number(position.openedAt),
+        });
+      }
       setPositions(fetched);
+      setPositionsReady(true);
     } catch (err) {
+      setPositionsReady(false);
       console.error("Error fetching positions:", err);
       setErrorMsg("Failed to read on-chain position state.");
     } finally {
@@ -118,35 +98,36 @@ export function PortfolioPage({
         cache: "no-store",
       });
       const payload = await response.json();
-      setActivity(Array.isArray(payload.trades) ? payload.trades : []);
+      setActivity(response.ok && Array.isArray(payload.trades) ? payload.trades : null);
     } catch {
-      setActivity([]);
+      setActivity(null);
     }
   }, [wallet]);
 
   useEffect(() => {
     fetchPositions();
     fetchActivity();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        void fetchPositions();
+        void fetchActivity();
+      }
+    }, 30000);
+    return () => window.clearInterval(timer);
   }, [fetchPositions, fetchActivity]);
 
-  // Aggregate stats
-  const totalMargin = useMemo(() => {
-    return positions.reduce((sum, pos) => sum + pos.collateralUsd, 0);
-  }, [positions]);
-
-  const totalPnl = useMemo(() => {
-    return positions.reduce((sum, pos) => sum + pos.pnl, 0);
-  }, [positions]);
-
-  const netAccountValue = useMemo(() => {
-    // Assuming 1 BRUTE = 1 USD for display
-    return internalCollateral + totalMargin + totalPnl;
-  }, [internalCollateral, totalMargin, totalPnl]);
+  const totalMargin = positions.reduce((sum, pos) => sum + pos.collateralUsd, 0);
+  const totalPnl = positionsReady && positions.every(pos => pos.pnl !== null)
+    ? positions.reduce((sum, pos) => sum + (pos.pnl ?? 0), 0) : null;
+  const netAccountValue = balanceReady && totalPnl !== null ? internalCollateral + totalMargin + totalPnl : null;
+  const settlements = activity?.filter(item => item.eventType === "POSITION_CLOSED" || item.eventType === "POSITION_LIQUIDATED");
+  const maintenanceKnown = positionsReady && positions.every(pos => interest[pos.market.key]);
 
   const handleClose = async (market: MarketConfig) => {
     setClosingKey(market.key);
     setErrorMsg(null);
     try {
+      if (!usableSettlementQuote(interest[market.key]?.oracle, Date.now() / 1000)) throw new Error("Waiting for a fresh settlement price.");
       await closeBrutePosition({ connection, wallet, market });
       await fetchPositions();
       await onRefresh();
@@ -178,12 +159,12 @@ export function PortfolioPage({
       <div className="portfolio-summary grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-muted/30 p-5">
           <p className="text-xs text-muted-foreground">Net Account Value</p>
-          <p className="text-2xl font-bold font-mono tracking-tight mt-1">{formatUsd(netAccountValue)}</p>
+          <p className="text-2xl font-bold font-mono tracking-tight mt-1">{netAccountValue === null ? "—" : formatUsd(netAccountValue)}</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Collateral + Margin + PnL</p>
         </div>
         <div className="rounded-xl border border-border bg-muted/30 p-5">
           <p className="text-xs text-muted-foreground">Free Collateral</p>
-          <p className="text-2xl font-bold font-mono tracking-tight mt-1 text-primary">{formatBrute(internalCollateral)}</p>
+          <p className="text-2xl font-bold font-mono tracking-tight mt-1 text-primary">{balanceReady ? formatBrute(internalCollateral) : "—"}</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Available to open positions</p>
           <div className="mt-3 flex gap-2">
             <input
@@ -194,7 +175,7 @@ export function PortfolioPage({
               className="min-h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             />
             <button
-              disabled={withdrawing || !(Number(withdrawAmount) > 0) || Number(withdrawAmount) > internalCollateral}
+              disabled={!balanceReady || withdrawing || !(Number(withdrawAmount) > 0) || Number(withdrawAmount) > internalCollateral}
               onClick={handleWithdraw}
               className="inline-flex min-h-9 items-center justify-center rounded-md border border-border bg-muted px-3 text-xs font-semibold text-foreground hover:bg-muted/80 disabled:opacity-50"
             >
@@ -204,13 +185,13 @@ export function PortfolioPage({
         </div>
         <div className="rounded-xl border border-border bg-muted/30 p-5">
           <p className="text-xs text-muted-foreground">Active Position Margin</p>
-          <p className="text-2xl font-bold font-mono tracking-tight mt-1">{formatUsd(totalMargin)}</p>
+          <p className="text-2xl font-bold font-mono tracking-tight mt-1">{positionsReady ? formatUsd(totalMargin) : "—"}</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Locked as collateral</p>
         </div>
         <div className="rounded-xl border border-border bg-muted/30 p-5">
           <p className="text-xs text-muted-foreground">Unrealized P&L</p>
           <p className="text-2xl font-bold font-mono tracking-tight mt-1 text-neutral-700">
-            {totalPnl >= 0 ? "+" : ""}{formatUsd(totalPnl)}
+            {totalPnl === null ? "—" : (totalPnl >= 0 ? "+" : "") + formatUsd(totalPnl)}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Current active positions P&L</p>
         </div>
@@ -268,6 +249,8 @@ export function PortfolioPage({
                 <Loader2 className="h-8 w-8 text-primary animate-spin" />
                 <p className="text-sm text-muted-foreground font-mono">Fetching active positions on-chain...</p>
               </div>
+            ) : !positionsReady ? (
+              <button className="board-empty" onClick={fetchPositions}>Retry position lookup</button>
             ) : positions.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 border border-border/60 bg-muted/10 rounded-xl text-center p-6">
                 <div className="h-16 w-16 rounded-full bg-muted/40 border border-border flex items-center justify-center mb-4">
@@ -315,33 +298,28 @@ export function PortfolioPage({
                         <td className="p-4 text-right">{formatUsd(pos.collateralUsd)}</td>
                         <td className="p-4 text-right text-muted-foreground">{formatUsd(pos.entryPrice)}</td>
                         <td className="p-4 text-right">
-                          <span className="text-foreground">{formatUsd(pos.currentPrice)}</span>
-                          <span className="block text-[10px] text-neutral-800/90 font-medium">Liq: {formatUsd(pos.liqPrice)}</span>
+                          <span className="text-foreground">{pos.currentPrice === null ? "Awaiting oracle" : formatUsd(pos.currentPrice)}</span>
+                          <span className="block text-[10px] text-neutral-800/90 font-medium">Est. liq. {pos.liqPrice === null ? "—" : formatUsd(pos.liqPrice)}</span>
                         </td>
                         <td className="p-4 text-right">
-                          {((pos.collateralUsd + pos.pnl) / pos.sizeUsd * 100).toFixed(2)}%
+                          {pos.pnl === null ? "—" : ((pos.collateralUsd + pos.pnl) / pos.sizeUsd * 100).toFixed(2) + "%"}
                         </td>
                         <td className="p-4 text-right font-bold text-neutral-700">
-                          <div>{pos.pnl >= 0 ? "+" : ""}{formatUsd(pos.pnl)}</div>
-                          <div className="text-[10px] opacity-80">{pos.pnl >= 0 ? "+" : ""}{pos.pnlPercent.toFixed(2)}%</div>
+                          <div>{pos.pnl === null ? "—" : (pos.pnl >= 0 ? "+" : "") + formatUsd(pos.pnl)}</div>
+                          <div className="text-[10px] opacity-80">{pos.pnl === null ? "" : (pos.pnl / pos.collateralUsd * 100).toFixed(2) + "%"}</div>
                         </td>
                         <td className="p-4 text-center">
-                          {(() => {
-                            const status = getMarketStatus(pos.market, prices[pos.market.key]?.publishTime);
-                            return (
                           <button
-                            disabled={closingKey === pos.market.key || !status.isOpen}
+                            disabled={closingKey !== null || pos.currentPrice === null}
                             onClick={() => handleClose(pos.market)}
                             className="inline-flex h-8 items-center justify-center gap-2 rounded bg-neutral-500/15 border border-neutral-500/30 px-3 text-xs font-semibold text-neutral-700 hover:bg-neutral-500 hover:text-white transition-all disabled:opacity-50"
                           >
                             {closingKey === pos.market.key ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
-                              status.isOpen ? "Close" : "Closed"
+                              pos.currentPrice !== null ? "Close" : "Awaiting oracle"
                             )}
                           </button>
-                            );
-                          })()}
                         </td>
                       </tr>
                   ))}
@@ -351,9 +329,9 @@ export function PortfolioPage({
             )
           ) : subTab === "activity" ? (
             <div className="overflow-hidden rounded-lg border border-border bg-muted/30">
-              {activity.length === 0 ? (
+              {!activity?.length ? (
                 <div className="py-12 text-center text-sm text-muted-foreground">
-                  No indexed wallet program transactions yet.
+                  {activity ? "No indexed wallet transactions yet." : "Waiting for indexed wallet history."}
                 </div>
               ) : (
                 <div className="divide-y divide-border/50">
@@ -382,7 +360,12 @@ export function PortfolioPage({
             </div>
           ) : (
             <div className="py-12 text-center text-muted-foreground border border-border border-dashed rounded-lg">
-              Highlights will populate as more trades settle.
+              {settlements?.length ? settlements.map(item => (
+                <a key={item.id} className="flex justify-between px-5 py-2" href={`https://explorer.solana.com/tx/${item.signature}?cluster=devnet`} target="_blank" rel="noreferrer">
+                  <span>{item.marketSymbol} · {item.eventType === "POSITION_LIQUIDATED" ? "Liquidated" : "Closed"}</span>
+                  <span>Settlement {item.settlementUsd == null ? "—" : formatBrute(Number(item.settlementUsd))} ↗</span>
+                </a>
+              )) : activity ? "No settlements in your latest 25 events." : "Waiting for indexed wallet history."}
             </div>
           )}
         </div>
@@ -421,15 +404,15 @@ export function PortfolioPage({
             <div className="flex flex-col gap-2">
               <div className="flex justify-between text-sm py-1 border-b border-border/40">
                 <span className="text-muted-foreground">Committed margin</span>
-                <span className="font-mono">{formatUsd(totalMargin)}</span>
+                <span className="font-mono">{positionsReady ? formatUsd(totalMargin) : "—"}</span>
               </div>
               <div className="flex justify-between text-sm py-1 border-b border-border/40">
                 <span className="text-muted-foreground">Required maintenance margin</span>
-                <span className="font-mono">{formatUsd(positions.reduce((sum, pos) => sum + pos.sizeUsd * pos.market.maintMarginBps / 10000, 0))}</span>
+                <span className="font-mono">{maintenanceKnown ? formatUsd(positions.reduce((sum, pos) => sum + pos.sizeUsd * interest[pos.market.key].maintenanceBps / 10000, 0)) : "—"}</span>
               </div>
               <div className="flex justify-between text-sm py-1">
                 <span className="text-muted-foreground">Account Leverage</span>
-                <span className="font-mono">{positions.length > 0 && netAccountValue > 0 ? `${(positions.reduce((sum, pos) => sum + pos.sizeUsd, 0) / netAccountValue).toFixed(2)}x` : "0.0x"}</span>
+                <span className="font-mono">{netAccountValue === null ? "—" : positions.length > 0 && netAccountValue > 0 ? `${(positions.reduce((sum, pos) => sum + pos.sizeUsd, 0) / netAccountValue).toFixed(2)}x` : "0.0x"}</span>
               </div>
             </div>
           </div>
@@ -441,8 +424,8 @@ export function PortfolioPage({
           <div className="rounded-xl border border-border bg-muted/25 p-5 flex items-center gap-4">
             <Award className="h-10 w-10 text-primary opacity-80" />
             <div>
-              <p className="text-xs text-muted-foreground">Indexed Events</p>
-              <p className="text-xl font-bold font-mono tracking-tight">{activity.length}</p>
+              <p className="text-xs text-muted-foreground">Recent indexed events</p>
+              <p className="text-xl font-bold font-mono tracking-tight">{activity?.length ?? "—"}</p>
             </div>
           </div>
           <div className="rounded-xl border border-border bg-muted/25 p-5 flex items-center gap-4">
@@ -450,7 +433,7 @@ export function PortfolioPage({
             <div>
               <p className="text-xs text-muted-foreground">Open P&L</p>
               <p className="text-xl font-bold font-mono tracking-tight text-neutral-700">
-                {totalPnl >= 0 ? "+" : ""}{formatUsd(totalPnl)}
+                {totalPnl === null ? "—" : (totalPnl >= 0 ? "+" : "") + formatUsd(totalPnl)}
               </p>
             </div>
           </div>
@@ -458,7 +441,7 @@ export function PortfolioPage({
             <Coins className="h-10 w-10 text-neutral-700 opacity-80" />
             <div>
               <p className="text-xs text-muted-foreground">Open Positions</p>
-              <p className="text-xl font-bold font-mono tracking-tight">{positions.length}</p>
+              <p className="text-xl font-bold font-mono tracking-tight">{positionsReady ? positions.length : "—"}</p>
             </div>
           </div>
           <div className="rounded-xl border border-border bg-muted/25 p-5 flex items-center gap-4">
@@ -466,7 +449,7 @@ export function PortfolioPage({
             <div>
               <p className="text-xs text-muted-foreground">Avg. Leverage</p>
               <p className="text-xl font-bold font-mono tracking-tight">
-                {positions.length > 0
+                {!positionsReady ? "—" : positions.length > 0
                   ? `${(positions.reduce((sum, pos) => sum + pos.sizeUsd / pos.collateralUsd, 0) / positions.length).toFixed(2)}x`
                   : "0.00x"}
               </p>

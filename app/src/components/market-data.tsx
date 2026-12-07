@@ -24,6 +24,15 @@ const MarketContext = createContext<{
   toggleFavorite: (key: string) => void;
 } | null>(null);
 
+export function useMarketClock() {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now() / 1000), 3000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
+}
+
 export function useMarketData() {
   const context = useContext(MarketContext);
   if (!context) throw new Error("Market data provider required");

@@ -5,7 +5,7 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { MARKETS, type MarketConfig } from "@/lib/feeds";
 import { marketPath } from "@/lib/market-path";
-import { type Interest, usableSettlementQuote } from "@/lib/market-snapshot";
+import { type Interest, openingStatus } from "@/lib/market-snapshot";
 import { formatUsd } from "@/lib/utils";
 
 type Props = {
@@ -116,18 +116,8 @@ export function MarketSwitcher({ selected, interest, now }: Props) {
         <nav aria-label="Brute perpetual markets">
           {matches.map((m) => {
             const market = interest[m.key];
-            const current = market && now * 1000 - market.checkedAt < 60000;
-            const oracle = current ? market.oracle : null;
-            const usable = usableSettlementQuote(oracle, now);
-            const status = !current
-              ? "Unavailable"
-              : !market.active || market.paused
-                ? "Paused"
-                : !oracle
-                  ? "No oracle"
-                  : !usable
-                    ? "Awaiting oracle"
-                    : "Live";
+            const status = openingStatus(market, now);
+            const oracle = market?.oracle;
             return (
               <Link
                 href={marketPath(m)}
@@ -148,7 +138,7 @@ export function MarketSwitcher({ selected, interest, now }: Props) {
                 </span>
                 <span className="market-quote">
                   <strong>
-                    {usable && oracle ? formatUsd(oracle.price) : "—"}
+                    {status === "Live" && oracle ? formatUsd(oracle.price) : "—"}
                   </strong>
                   <small>{status}</small>
                 </span>

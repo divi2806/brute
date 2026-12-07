@@ -13,7 +13,7 @@ import {
   House,
   ArrowUpRight,
 } from "lucide-react";
-import { useMarketData } from "./market-data";
+import { useMarketClock, useMarketData } from "./market-data";
 import { useCollateral } from "./use-collateral";
 import { marketPath } from "@/lib/market-path";
 import { MetricMini } from "./metric-mini";
@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import { CustomWalletConnect } from "@/components/custom-wallet";
 import { Button } from "@/components/button";
-import { getMarketStatus, type MarketConfig } from "@/lib/feeds";
+import { type MarketConfig } from "@/lib/feeds";
 import {
   BRUTE_MINT,
   closeBrutePosition,
@@ -105,7 +105,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
     balanceReady,
     refreshAccount,
   } = useCollateral();
-  const { prices, interest, priceStreamStatus } = useMarketData();
+  const { prices, interest } = useMarketData();
   const [panel, setPanel] = useState<
     "position" | "history" | "triggers" | "signal"
   >("position");
@@ -147,42 +147,14 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
 
   const notional = Number(collateral || 0) * leverage;
   const selectedPrice = prices[selected.key]?.price ?? 0;
-  const [now, setNow] = useState(() => Date.now() / 1000);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now() / 1000), 3000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const now = useMarketClock();
   const quote = prices[selected.key];
   const chain = interest[selected.key];
   const rules = chain && now * 1000 - chain.checkedAt < 60000 ? chain : null;
   const maxLeverage = rules?.maxLeverage ?? 1;
   const settlement = rules?.oracle;
   const canSettle = usableSettlementQuote(settlement, now);
-  const selectedPriceAge = quote ? now - quote.publishTime : Infinity;
-  const selectedMarketStatus = getMarketStatus(
-    selected,
-    quote?.publishTime,
-    now,
-  );
-  const selectedPriceReady =
-    !!quote &&
-    quote.price > 0 &&
-    selectedPriceAge >= -2 &&
-    selectedPriceAge <= 60 &&
-    selectedMarketStatus.isOpen &&
-    Number.isFinite(quote.conf) &&
-    quote.conf! <= quote.price * 0.005;
-  const quoteStatus = selectedPriceReady
-    ? "Open"
-    : quote
-      ? selectedPriceAge > 60
-        ? selectedMarketStatus.isOpen
-          ? "Oracle stale"
-          : selectedMarketStatus.label
-        : "Wide confidence"
-      : priceStreamStatus === "polling"
-        ? "Unavailable"
-        : "Connecting";
+  const selectedPriceReady = usableSettlementQuote(quote, now);
   const margin = Number(collateral);
   const nextLong = (rules?.long ?? 0) + (side === "long" ? notional : 0);
   const nextShort = (rules?.short ?? 0) + (side === "short" ? notional : 0);
@@ -196,7 +168,6 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
         ? "Market skew limit"
         : null;
   const orderReady =
-    selectedPriceReady &&
     canSettle &&
     rules?.active &&
     !rules.paused &&
@@ -222,7 +193,6 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
     if (riskLimit) return riskLimit;
     if (margin > internalCollateral) return "Insufficient collateral";
     if (notional > 50000) return "Position exceeds $50,000";
-    if (!selectedPriceReady) return quoteStatus;
     return "Open " + side.toUpperCase();
   }
   const marketInterest = interest[selected.key];
@@ -552,8 +522,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                   runAction(async () => {
                     if (
                       !orderReady ||
-                      !usableSettlementQuote(settlement, Date.now() / 1000) ||
-                      Date.now() / 1000 - quote.publishTime > 60
+                      !usableSettlementQuote(settlement, Date.now() / 1000)
                     )
                       throw new Error("Fresh Pyth price still loading.");
                     return openBrutePosition({
@@ -604,7 +573,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
           <MarketSwitcher selected={selected} interest={interest} now={now} />
           <dl className="instrument-facts">
             <div>
-              <dt>Mark / 24h</dt>
+              <dt>Ref. mark / 24h</dt>
               <dd>
                 {stats ? formatUsd(stats.mark) : "—"}{" "}
                 {stats && (
@@ -704,7 +673,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                 ) : wallet ? (
                   <PositionWidget
                     market={selected}
-                    currentPrice={selectedPriceReady ? selectedPrice : 0}
+                    currentPrice={canSettle ? settlement.price : 0}
                     onClose={handleQuickClose}
                     isBusy={isBusy}
                     pos={activePosition}
@@ -1096,19 +1065,15 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                   </span>
                   <ChevronRight size={18} />
                 </button>
+                <div className="ticket-settlement">
+                  <span>Pyth settlement</span>
+                  <strong>{canSettle ? formatUsd(settlement.price) : rules ? "Awaiting oracle" : "Checking devnet"}</strong>
+                </div>
                 <details className="ticket-details">
                   <summary>
                     Order details <ChevronDown size={14} />
                   </summary>
                   <div className="space-y-2 text-xs">
-                    <div className="flex justify-between">
-                      <span>Pyth settlement price</span>
-                      <strong>
-                        {canSettle
-                          ? formatUsd(settlement.price)
-                          : "Awaiting oracle"}
-                      </strong>
-                    </div>
                     <div className="flex justify-between py-0.5">
                       <span className="text-muted-foreground">
                         Position value
@@ -1554,7 +1519,7 @@ function PositionWidget({
           onClick={onClose}
           className="inline-flex h-8 items-center justify-center rounded bg-neutral-500/10 border border-neutral-500/25 px-4 text-xs font-semibold text-neutral-700 hover:bg-neutral-500 hover:text-white transition-all disabled:opacity-50"
         >
-          {marketOpen ? "Close position" : "Market closed"}
+          {marketOpen ? "Close position" : "Awaiting settlement oracle"}
         </button>
       </div>
     </div>

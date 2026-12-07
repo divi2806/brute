@@ -779,3 +779,19 @@ body:has(.terminal-shell) {
   text-align: center;
   font-size: 11px;
 }
+
+.ticket-settlement {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--desk-line, #24272d);
+  padding-top: 12px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: #a3a6ad;
+}
+.ticket-settlement strong {
+  color: #e1e3e7;
+  font-variant-numeric: tabular-nums;
+}

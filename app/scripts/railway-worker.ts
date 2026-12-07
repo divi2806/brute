@@ -15,9 +15,7 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
   process.once(signal, () => shutdown.abort());
 }
 
-async function main() {
-  const role = process.env.WORKER_ROLE;
-  if (role !== "indexer" && role !== "keeper" && role !== "liquidator") throw new Error("Unknown WORKER_ROLE.");
+async function runWorker(role: keyof typeof scripts) {
   const intervalMs = Number(process.env.WORKER_INTERVAL_MS ?? (role === "indexer" ? 120000 : 60000));
   if (!Number.isInteger(intervalMs) || intervalMs < 1000 || intervalMs > 240000) throw new Error("Worker interval must be 1000 to 240000 ms.");
   const programId = deployedProgramId().toBase58();
@@ -42,6 +40,19 @@ async function main() {
     await sleep(intervalMs, undefined, { signal: shutdown.signal }).catch(error => {
       if (!shutdown.signal.aborted) throw error;
     });
+  }
+}
+
+async function main() {
+  const role = process.env.WORKER_ROLE;
+  if (role !== "indexer" && role !== "keeper" && role !== "liquidator") throw new Error("Unknown WORKER_ROLE.");
+  const relay = role === "keeper" && process.env.PYTH_API_KEY
+    ? import("./refresh-oracles").then(({ refreshOracles }) => refreshOracles(shutdown.signal))
+    : undefined;
+  try {
+    await Promise.all([runWorker(role), relay]);
+  } finally {
+    shutdown.abort();
   }
 }
 
