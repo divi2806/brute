@@ -14,11 +14,11 @@ function cleanBars(rows: Candle[]) {
     if (
       Number.isSafeInteger(row.time) &&
       row.time > 0 &&
-      [row.low, row.high, row.open, row.close, row.volume].every(
+      [row.low, row.high, row.open, row.close].every(
         Number.isFinite,
       ) &&
       row.low > 0 &&
-      row.volume >= 0 &&
+      (row.volume === null || (Number.isFinite(row.volume) && row.volume >= 0)) &&
       row.low <= Math.min(row.open, row.close) &&
       row.high >= Math.max(row.open, row.close)
     )
@@ -119,7 +119,7 @@ async function readHistory(
   );
   if (!response.ok) throw new Error("Spot history unavailable");
   const rows: number[][] = await response.json();
-  const buckets = new Map<number, Candle>();
+  const buckets = new Map<number, Candle & { volume: number }>();
   for (const row of rows.sort((a, b) => a[0] - b[0])) {
     if (row.length < 6 || !row.every(Number.isFinite)) continue;
     const [timestamp, low, high, open, close, volume] = row;

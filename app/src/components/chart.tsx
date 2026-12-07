@@ -225,7 +225,7 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
         const bar = { ...last, high: Math.max(last.high, currentPrice), low: Math.min(last.low, currentPrice), close: currentPrice };
         return candlesWithRsi([...previous.slice(0, -1), bar]);
       }
-      return candlesWithRsi([...previous.slice(1), { time: bucket, open: currentPrice, high: currentPrice, low: currentPrice, close: currentPrice, volume: 0 }]);
+      return candlesWithRsi([...previous.slice(1), { time: bucket, open: currentPrice, high: currentPrice, low: currentPrice, close: currentPrice, volume: null }]);
     });
   }, [currentPrice, currentPriceTime, resolution, source]);
 
@@ -416,7 +416,7 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
           high: data.high,
           low: data.low,
           close: data.close,
-          volume: volData ? volData.value : 0,
+          volume: volData?.value ?? null,
         });
       }
     });
@@ -686,7 +686,7 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
     );
 
     volumeSeriesRef.current.setData(
-      baseData.map((d) => ({
+      baseData.map((d) => d.volume === null ? { time: d.time as any } : ({
         time: d.time as any,
         value: d.volume,
         color: d.close >= d.open ? "rgba(145, 145, 145, 0.25)" : "rgba(104, 104, 104, 0.25)",
@@ -762,7 +762,7 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
 
     const liveVolume = lastHistCandle.volume;
 
-    volumeSeriesRef.current.update({
+    volumeSeriesRef.current.update(liveVolume === null ? { time: lastHistCandle.time as any } : {
       time: lastHistCandle.time as any,
       value: liveVolume,
       color: close >= lastHistCandle.open ? "rgba(145, 145, 145, 0.25)" : "rgba(104, 104, 104, 0.25)",
@@ -1131,7 +1131,7 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
                     })()}
                   </div>
                   <div hidden={source === "Pyth Benchmarks"} className="text-muted-foreground text-[10px] mt-0.5">
-                    Vol <span className="text-[#ededed] font-semibold">{Math.round(activeCandle.volume).toLocaleString()}</span>
+                    Vol <span className="text-[#ededed] font-semibold">{activeCandle.volume === null ? "—" : Math.round(activeCandle.volume).toLocaleString()}</span>
                   </div>
                 </>
               )}

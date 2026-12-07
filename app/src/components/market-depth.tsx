@@ -288,7 +288,7 @@ export function MarketDepth({ market }: { market: MarketConfig }) {
             </div>
           </>
         ) : (
-          <strong>Recent executions · {symbol}</strong>
+          <strong>Hyperliquid trades · {symbol}</strong>
         )}
       </div>
       {view === "book" ? (
@@ -377,8 +377,8 @@ export function MarketDepth({ market }: { market: MarketConfig }) {
           {status}
         </span>
         <span title="External market data. Brute settles against Pyth.">
-          Hyperliquid
-          {book?.time ? " · " + clock.format(book.time) + " UTC" : " venue"}
+          Hyperliquid reference
+          {view === "book" && book?.time ? " · " + clock.format(book.time) + " UTC" : ""}
         </span>
       </footer>
     </section>

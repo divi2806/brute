@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     high: Number(payload.h[index]),
     low: Number(payload.l[index]),
     close: Number(payload.c[index]),
-    volume: Number(payload.v?.[index] ?? 0),
+    volume: payload.v?.[index] == null ? null : Number(payload.v[index]),
   })).slice(-count);
 
   return NextResponse.json({

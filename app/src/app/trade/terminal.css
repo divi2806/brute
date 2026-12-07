@@ -144,14 +144,13 @@ body:has(.terminal-shell) {
   flex: none;
   color: #f5f5f5;
 }
-.instrument-switch img,
-.market-switch-dialog img {
+.instrument-switch img {
   width: 22px;
   height: 22px;
   object-fit: contain;
   filter: brightness(0) invert(1);
 }
-.instrument-switch h1 {
+.instrument-switch strong {
   font: 650 19px/1 var(--display);
 }
 .instrument-switch span {
@@ -196,27 +195,122 @@ body:has(.terminal-shell) {
   font-size: 11px;
   white-space: nowrap;
 }
-.market-switch-dialog .wallet-sheet {
-  min-width: min(360px, 85vw);
+.market-switcher {
+  position: relative;
+  flex: none;
 }
-.market-switch-dialog header,
-.market-switch-dialog a {
+.market-switcher h1 {
+  margin: 0;
+}
+.market-switcher .instrument-switch {
+  border-radius: 9px;
+  min-height: 40px;
+  padding: 0 7px;
+  margin-left: -7px;
+  transition: background-color 150ms ease;
+}
+.instrument-switch:is(:hover, [aria-expanded="true"]) {
+  background: #202328;
+}
+.instrument-switch > svg {
+  transition: transform 180ms ease;
+}
+.instrument-switch[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.market-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -7px;
+  z-index: 38;
+  width: min(356px, calc(100vw - 40px));
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  max-height: min(530px, 62dvh);
+  isolation: isolate;
+  background: rgb(20 22 26 / 96%);
+  color: #f5f5f6;
+  border: 1px solid #414449;
+  border-radius: 15px;
+  box-shadow: 0 16px 48px #0009, inset 0 1px #ffffff0c;
+  backdrop-filter: blur(18px);
+  padding: 8px;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(-5px);
+  transition: opacity 160ms ease, transform 180ms ease, filter 160ms ease, visibility 0s 180ms;
+}
+.market-dropdown[data-open="true"] {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
+  filter: none;
+  transform: none;
+  transition-delay: 0s;
+}
+.market-filter {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px;
-}
-.market-switch-dialog header {
-  justify-content: space-between;
-}
-.market-switch-dialog a span {
-  margin-left: auto;
-  color: #a9adb4;
-}
-.market-switch-dialog a:hover,
-.market-switch-dialog a[aria-current] {
-  background: #22262c;
+  gap: 9px;
+  height: 39px;
+  padding: 0 10px;
+  background: #25282d;
   border-radius: 8px;
+  color: #bec1c7;
+}
+.market-filter input {
+  min-width: 0;
+  width: 100%;
+  color: #fff;
+  background: transparent;
+  font: 500 14px var(--display);
+  outline: none;
+}
+.market-filter:focus-within {
+  box-shadow: inset 0 0 0 1px #74777d;
+}
+.market-columns {
+  display: flex;
+  justify-content: space-between;
+  margin: 13px 10px 5px;
+  font: 500 11px var(--display);
+  color: #b6b8bd;
+}
+.market-dropdown nav {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.market-dropdown a {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: inherit;
+}
+.market-dropdown a[aria-current] { background: #292c31; }
+.market-dropdown a:hover, .market-dropdown a:focus-visible { background: #32353a; }
+.market-switcher :is(button, a):focus-visible { outline: 1px solid #ddd; outline-offset: -2px; }
+.market-dropdown a img {
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  object-fit: contain;
+  background: transparent;
+  filter: brightness(0) invert(1);
+}
+.market-identity, .market-quote { display: grid; gap: 1px; }
+.market-identity strong { display: flex; gap: 6px; align-items: center; }
+.market-quote { text-align: right; }
+.market-dropdown strong { font: 600 13px/1.4 var(--display); }
+.market-dropdown small, .market-dropdown nav p { color: #b1b4ba; font: 400 12px/1.4 var(--display); }
+.market-dropdown nav p { padding: 16px 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .market-dropdown, .market-switcher .instrument-switch, .instrument-switch > svg { transition: none; }
 }
 .terminal-shell .terminal-analysis > .chart-workspace,
 .terminal-shell .depth-panel,
@@ -644,8 +738,7 @@ body:has(.terminal-shell) {
 .terminal-shell .token-pill img {
   filter: none;
 }
-.terminal-shell .instrument-switch img,
-.market-switch-dialog a img {
+.terminal-shell .instrument-switch img {
   background: transparent;
   border-radius: 0;
   padding: 0;

@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import { CustomWalletConnect } from "@/components/custom-wallet";
 import { Button } from "@/components/button";
-import { MARKETS, getMarketStatus, type MarketConfig } from "@/lib/feeds";
+import { getMarketStatus, type MarketConfig } from "@/lib/feeds";
 import {
   BRUTE_MINT,
   closeBrutePosition,
@@ -52,6 +52,8 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { TerminalHistory } from "./terminal-history";
 import { useReferenceStats } from "./reference-stats";
 import { referenceSymbol } from "@/lib/reference-market";
+import { MarketSwitcher } from "./market-switcher";
+import { usableSettlementQuote } from "@/lib/market-snapshot";
 import { MarketDepth } from "./market-depth";
 import { TradingChart } from "@/components/chart";
 
@@ -96,8 +98,6 @@ export function TradingTerminal({ selected }: { selected: MarketConfig }) {
 function MarketSession({ selected }: { selected: MarketConfig }) {
   const { signMessage } = useWallet();
   const stats = useReferenceStats(referenceSymbol(selected));
-  const [marketsOpen, setMarketsOpen] = useState(false);
-  const marketMenu = useRef<HTMLDialogElement>(null);
   const {
     connection,
     wallet,
@@ -157,13 +157,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
   const rules = chain && now * 1000 - chain.checkedAt < 60000 ? chain : null;
   const maxLeverage = rules?.maxLeverage ?? 1;
   const settlement = rules?.oracle;
-  const canSettle =
-    !!settlement &&
-    now - settlement.publishTime <= 60 &&
-    now - settlement.publishTime >= -2 &&
-    settlement.price > 0 &&
-    Number.isFinite(settlement.conf) &&
-    settlement.conf! <= settlement.price * 0.005;
+  const canSettle = usableSettlementQuote(settlement, now);
   const selectedPriceAge = quote ? now - quote.publishTime : Infinity;
   const selectedMarketStatus = getMarketStatus(
     selected,
@@ -558,8 +552,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                   runAction(async () => {
                     if (
                       !orderReady ||
-                      !settlement ||
-                      Date.now() / 1000 - settlement.publishTime > 60 ||
+                      !usableSettlementQuote(settlement, Date.now() / 1000) ||
                       Date.now() / 1000 - quote.publishTime > 60
                     )
                       throw new Error("Fresh Pyth price still loading.");
@@ -608,19 +601,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
           ))}
         </aside>
         <div className="terminal-instrument">
-          <button
-            className="instrument-switch"
-            aria-label="Select market"
-            onClick={() => {
-              setMarketsOpen(true);
-              marketMenu.current?.showModal();
-            }}
-          >
-            <img src={selected.icon} alt="" />
-            <h1>{selected.symbol.split("/")[0]}</h1>
-            {rules && <span>{maxLeverage}×</span>}
-            <ChevronDown size={16} />
-          </button>
+          <MarketSwitcher selected={selected} interest={interest} now={now} />
           <dl className="instrument-facts">
             <div>
               <dt>Mark / 24h</dt>
@@ -654,43 +635,8 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
             </div>
           </dl>
           <span className="reference-label">
-            <b>Brute devnet</b>Hyperliquid reference
+            <b>Brute devnet</b>Hyperliquid market stats
           </span>
-          <dialog
-            ref={marketMenu}
-            className="wallet-dialog market-switch-dialog"
-            aria-label="Select market"
-            onClose={() => setMarketsOpen(false)}
-            onClick={(e) => {
-              if (e.target === marketMenu.current) marketMenu.current.close();
-            }}
-          >
-            {marketsOpen && (
-              <div className="wallet-sheet">
-                <header>
-                  <h2>Select market</h2>
-                  <button
-                    aria-label="Close markets"
-                    onClick={() => marketMenu.current?.close()}
-                  >
-                    <X size={18} />
-                  </button>
-                </header>
-                {MARKETS.map((m) => (
-                  <Link
-                    href={marketPath(m)}
-                    key={m.key}
-                    aria-current={m.key === selected.key ? "page" : undefined}
-                    onClick={() => marketMenu.current?.close()}
-                  >
-                    <img src={m.icon} alt="" />
-                    <strong>{m.symbol}</strong>
-                    <span>{m.name}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </dialog>
         </div>
         <nav className="mobile-desk-nav" aria-label="Terminal panels">
           {(
@@ -1156,11 +1102,11 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                   </summary>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span>Pyth oracle</span>
+                      <span>Pyth settlement price</span>
                       <strong>
-                        {selectedPriceReady
-                          ? formatUsd(selectedPrice)
-                          : quoteStatus}
+                        {canSettle
+                          ? formatUsd(settlement.price)
+                          : "Awaiting oracle"}
                       </strong>
                     </div>
                     <div className="flex justify-between py-0.5">

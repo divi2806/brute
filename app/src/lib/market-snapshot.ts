@@ -18,6 +18,22 @@ export type OracleQuote = {
   publishTime: number;
   conf?: number;
 };
+export function usableSettlementQuote(
+  quote: OracleQuote | null | undefined,
+  now: number,
+): quote is OracleQuote {
+  return (
+    !!quote &&
+    now - quote.publishTime <= 60 &&
+    now - quote.publishTime >= -2 &&
+    quote.price > 0 &&
+    quote.conf !== undefined &&
+    Number.isFinite(quote.conf) &&
+    quote.conf >= 0 &&
+    quote.conf <= quote.price * 0.005
+  );
+}
+
 export type Interest = {
   long: number;
   short: number;
