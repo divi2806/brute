@@ -37,7 +37,7 @@ case "$mode" in
     exit 2
     ;;
 esac
-cargo build-sbf --tools-version "${SBF_TOOLS_VERSION:-v1.57}" --manifest-path programs/brute-perps/Cargo.toml
+cargo build-sbf --arch v3 --tools-version "${SBF_TOOLS_VERSION:-v1.57}" --manifest-path programs/brute-perps/Cargo.toml
 buffer="${BRUTE_DEVNET_KEY_DIR:?Set a private deployment key directory.}/deploy-buffer.json"
 if [[ ! -f "$buffer" ]]; then
   (umask 077 && solana-keygen new --silent --no-bip39-passphrase --outfile "$buffer" >/dev/null)

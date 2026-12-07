@@ -68,7 +68,7 @@ async function indexTransaction(connection: Connection, signature: string) {
 async function main() {
   const limit = Number(process.env.INDEX_LIMIT ?? 100);
   if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error("INDEX_LIMIT must be between 1 and 1000.");
-  const connection = devnetConnection();
+  const connection = devnetConnection({ retryRateLimits: true });
   await requireDevnet(connection);
   const manual = Boolean(process.env.INDEX_BEFORE);
   let before = process.env.INDEX_BEFORE;
