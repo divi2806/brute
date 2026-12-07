@@ -8,11 +8,11 @@ body:has(.bf-opening, .bf-editorial) {
   color-scheme: dark;
 }
 .bf-film {
-  --night: #080808;
-  --paper: #f6f6f6;
-  --line: #292929;
+  --night: var(--brute-black);
+  --paper: var(--brute-white);
+  --line: var(--brute-rule);
   --dim: #a6a6a6;
-  --edge: clamp(20px, 3.7vw, 86px);
+  --edge: var(--brute-gutter);
   --ease: cubic-bezier(0.17, 0.78, 0.19, 1);
   font:
     400 15px/1.44 Inter,

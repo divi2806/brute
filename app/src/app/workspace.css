@@ -1,4 +1,8 @@
 :root {
+  --brute-black: #080808;
+  --brute-white: #f6f6f6;
+  --brute-rule: #292929;
+  --brute-gutter: clamp(20px, 3.7vw, 86px);
   --desk-bg: #101010;
   --desk-panel: #191919;
   --desk-raised: #242424;
@@ -2192,4 +2196,61 @@ img[src^="/logos/markets/"] {
 .chart-workspace a#tv-attr-logo[data-dark] {
   --fill: #d4d4d4;
   --stroke: #171717;
+}
+
+body:has(.directory-shell, .exchange-main) {
+  --desk-bg: var(--brute-black);
+  --desk-panel: #121212;
+  --desk-rule: var(--brute-rule);
+  --desk-text: var(--brute-white);
+  --display: Inter, sans-serif;
+  color-scheme: dark;
+}
+
+.exchange-header:not([data-trading]) {
+  background: rgb(8 8 8 / 96%);
+  border-bottom: 1px dashed var(--brute-rule);
+}
+
+:is(.directory-shell, .exchange-main) :is(.eyebrow, .cover-network) {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 8px;
+  font: 500 11px/1.25 var(--mono);
+  letter-spacing: .035em;
+  text-transform: uppercase;
+  background: #ffffff12;
+  border: 1px solid #ffffff12;
+  color: #ccc;
+}
+
+:is(.directory-shell, .exchange-main) :is(.featured-card, .portfolio-locked, .rounded-xl) {
+  border: 1px solid var(--brute-rule);
+  border-radius: 0;
+  background: linear-gradient(145deg, #191919, #0e0e0e 78%);
+}
+
+:is(.directory-shell, .exchange-main, .exchange-header:not([data-trading])) :is(.desk-primary, .wallet-trigger, .board-search, .command-search) {
+  border-radius: 1px;
+}
+
+@media (min-width: 761px) {
+  .exchange-header:not([data-trading]) .masthead,
+  .exchange-main,
+  .directory-shell {
+    width: calc(100% - 2 * var(--brute-gutter));
+    max-width: none;
+    margin-inline: auto;
+    border-inline: 1px solid var(--brute-rule);
+  }
+
+  .exchange-main,
+  .directory-shell {
+    padding-inline: clamp(20px, 2.5vw, 54px);
+  }
+
+  .directory-shell :is(.directory-intro, .featured-section, .directory-table) {
+    width: 100%;
+  }
 }
