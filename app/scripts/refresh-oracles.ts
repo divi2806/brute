@@ -16,31 +16,49 @@ async function recoverOracleRent(receiver: PythSolanaReceiver) {
   }
 }
 
-async function refresh(receiver: PythSolanaReceiver, signal: AbortSignal) {
-  const { interest } = await fetchMarketSnapshot(receiver.connection);
-  const now = Date.now() / 1000;
-  const due = new Map<string, number>();
-  for (const market of MARKETS) {
-    const state = interest[market.key];
-    const last = state?.oracle?.publishTime ?? 0;
-    if (state && now - last >= 30 && ((state.active && !state.paused) || state.long + state.short > 0))
-      due.set(FEEDS[market.feedKey].slice(2), last);
-  }
-  if (!due.size) return;
+async function signedUpdates(ids: string[], denied: Map<string, number>, signal: AbortSignal): Promise<string[]> {
   const host = process.env.PYTH_HERMES_URL || "https://pyth.dourolabs.app/hermes";
   const url = new URL(host.replace(/\/$/, "") + "/v2/updates/price/latest");
-  for (const id of due.keys()) url.searchParams.append("ids[]", id);
+  for (const id of ids) url.searchParams.append("ids[]", id);
   url.searchParams.set("encoding", "base64");
   url.searchParams.set("parsed", "false");
   const response = await fetch(url, {
     headers: { Authorization: "Bearer " + process.env.PYTH_API_KEY },
     signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
   });
+  if (response.status === 403) {
+    if (ids.length === 1) {
+      denied.set(ids[0], Date.now() + 15 * 60_000);
+      console.warn("Hermes denied feed", ids[0]);
+      return [];
+    }
+    const middle = Math.ceil(ids.length / 2);
+    const left = await signedUpdates(ids.slice(0, middle), denied, signal);
+    const right = await signedUpdates(ids.slice(middle), denied, signal);
+    return left.concat(right);
+  }
   if (!response.ok) throw new Error("Hermes HTTP " + response.status);
   const { binary } = await response.json();
   if (binary?.encoding !== "base64" || !Array.isArray(binary.data) || !binary.data.length)
     throw new Error("Hermes returned no signed updates");
-  const batches = freshUpdateBatches(binary.data, due, Date.now() / 1000);
+  return binary.data;
+}
+
+async function refresh(receiver: PythSolanaReceiver, denied: Map<string, number>, signal: AbortSignal) {
+  const { interest } = await fetchMarketSnapshot(receiver.connection);
+  const now = Date.now() / 1000;
+  const due = new Map<string, number>();
+  for (const market of MARKETS) {
+    const id = FEEDS[market.feedKey].slice(2);
+    if ((denied.get(id) ?? 0) > Date.now()) continue;
+    const state = interest[market.key];
+    const last = state?.oracle?.publishTime ?? 0;
+    if (state && now - last >= 30 && ((state.active && !state.paused) || state.long + state.short > 0))
+      due.set(id, last);
+  }
+  if (!due.size) return;
+  const payloads = await signedUpdates([...due.keys()], denied, signal);
+  const batches = freshUpdateBatches(payloads, due, Date.now() / 1000);
   for (const batch of batches) {
     if (signal.aborted) return;
     const balance = await receiver.connection.getBalance(receiver.wallet.publicKey, "confirmed");
@@ -60,6 +78,7 @@ async function refresh(receiver: PythSolanaReceiver, signal: AbortSignal) {
 
 export async function refreshOracles(signal: AbortSignal) {
   const connection = devnetConnection();
+  const denied = new Map<string, number>();
   let verifiedDevnet = false;
   const receiver = new PythSolanaReceiver({ connection, wallet: new Wallet(workerSigner()) });
   while (!signal.aborted) {
@@ -70,7 +89,7 @@ export async function refreshOracles(signal: AbortSignal) {
         verifiedDevnet = true;
         await recoverOracleRent(receiver);
       }
-      await refresh(receiver, signal);
+      await refresh(receiver, denied, signal);
     } catch (error) {
       if (signal.aborted) return;
       const message = error instanceof Error ? error.message : "Unknown error";
