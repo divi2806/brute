@@ -1,14 +1,11 @@
-html:has(.bf-film) {
+html:has(.bf-opening, .bf-editorial) {
   scroll-behavior: smooth;
   scroll-padding-top: 12px;
 }
-body:has(.bf-film) {
+body:has(.bf-opening, .bf-editorial) {
   background: #080808;
   color: #f4f4f4;
   color-scheme: dark;
-}
-body:has(.bf-film) .exchange-footer {
-  display: none;
 }
 .bf-film {
   --night: #080808;
@@ -1235,7 +1232,7 @@ a:is(:hover, :focus-visible) .bf-roll span + span {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  html:has(.bf-film) {
+  html:has(.bf-opening, .bf-editorial) {
     scroll-behavior: auto;
   }
   .bf-film *,

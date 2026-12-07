@@ -1,42 +1,63 @@
 "use client";
 
-import { LandingQuotes } from "@/features/landing/hooks";
 import Link from "next/link";
-import { Primer } from "@/features/landing/Primer";
-import { MarketStory } from "@/features/landing/MarketStory";
-import { Outcomes } from "@/features/landing/Outcomes";
-import { PriceFormation } from "@/features/landing/PriceFormation";
-import { Lifecycle } from "@/features/landing/Lifecycle";
-import { Terms } from "@/features/landing/Terms";
-import { Sessions } from "@/features/landing/Sessions";
-import { Faq } from "@/features/landing/Faq";
-import { Close } from "@/features/landing/Close";
-import "@/features/landing/landing.css";
+import { LandingQuotes } from "./hooks";
+import { Primer } from "./Primer";
+import { MarketStory } from "./MarketStory";
+import { Outcomes } from "./Outcomes";
+import { PriceFormation } from "./PriceFormation";
+import { Lifecycle } from "./Lifecycle";
+import { Terms } from "./Terms";
+import { Sessions } from "./Sessions";
+import { Faq } from "./Faq";
+import { SiteNav } from "./film/SiteNav";
+import "./landing.css";
+import "./guide.css";
+
+const chapters = [
+  ["primer", "Perpetuals"],
+  ["sol-study", "Market study"],
+  ["position-sizing", "Position sizing"],
+  ["oracle-pricing", "Price formation"],
+  ["how-it-works", "Trade lifecycle"],
+  ["listed-title", "Market directory"],
+  ["market-hours", "Market hours"],
+  ["questions", "Questions"],
+];
+
+export function GuideChapters({ standalone = false }: { standalone?: boolean }) {
+  const Title = standalone ? "h1" : "h2";
+  return (
+    <div className="br-landing bf-chapters">
+      <div className="bf-guide-index" id="guide-index">
+        <div className="bf-tag">Trader guide</div>
+        <Title>Inside a Brute trade.</Title>
+        <nav aria-label="Guide chapters">
+          {chapters.map(([id, label]) => <a href={"#" + id} key={id}>{label}<span aria-hidden="true">↗</span></a>)}
+        </nav>
+      </div>
+      <Primer />
+      <MarketStory />
+      <Outcomes />
+      <PriceFormation />
+      <Lifecycle />
+      <Terms />
+      <Sessions />
+      <Faq />
+      <div className="bf-guide-return" id="open-terminal">
+        <a href="#guide-index">↑ All chapters</a>
+        <Link className="bf-button" href="/trade/sol-usd">Open terminal ↗</Link>
+      </div>
+    </div>
+  );
+}
 
 export function FieldGuide() {
   return (
     <LandingQuotes>
-      <main className="br-landing">
-        <header className="br-intro">
-          <div className="br-label">Brute field guide</div>
-          <h1>Trading on Brute.</h1>
-          <p>
-            Explore how margin, market prices and settlement work on Solana
-            devnet.
-          </p>
-          <Link className="br-source" href="/">
-            Back to Brute ↗
-          </Link>
-        </header>
-        <Primer />
-        <MarketStory />
-        <Outcomes />
-        <PriceFormation />
-        <Lifecycle />
-        <Terms />
-        <Sessions />
-        <Faq />
-        <Close />
+      <main className="bf-film bf-editorial">
+        <SiteNav />
+        <GuideChapters standalone />
       </main>
     </LandingQuotes>
   );

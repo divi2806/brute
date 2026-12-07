@@ -141,10 +141,11 @@ export function FilmButton({
   children: string;
   dark?: boolean;
 }) {
+  const Element = href.startsWith("#") ? "a" : Link;
   return (
-    <Link className={"bf-button" + (dark ? " bf-darkbutton" : "")} href={href}>
+    <Element className={"bf-button" + (dark ? " bf-darkbutton" : "")} href={href}>
       {children}
       <span aria-hidden="true">↗</span>
-    </Link>
+    </Element>
   );
 }

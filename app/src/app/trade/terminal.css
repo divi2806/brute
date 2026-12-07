@@ -707,7 +707,7 @@ body:has(.terminal-shell) {
     display: contents;
   }
   .terminal-shell .terminal-learn {
-    display: none;
+    order: 12;
   }
   .terminal-shell .depth-panel {
     min-height: 410px;
@@ -794,4 +794,10 @@ body:has(.terminal-shell) {
 .ticket-settlement strong {
   color: #e1e3e7;
   font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 761px) {
+  body:has(.terminal-shell) .bf-footer {
+    padding-left: clamp(80px, 7.55vw, 130px);
+  }
 }

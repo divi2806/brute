@@ -1,10 +1,9 @@
 import { AsciiLens } from "./AsciiLens";
-import Link from "next/link";
-import Image from "next/image";
+import { SiteNav } from "./SiteNav";
 import { useRef } from "react";
 import { motion, useScroll, useTransform } from "motion/react";
 import { useSolHistory } from "../hooks";
-import { Loom, Rolling } from "./Visuals";
+import { Loom } from "./Visuals";
 import { MarketWindow, FilmButton } from "./MarketWindow";
 
 export function Opening({
@@ -21,30 +20,7 @@ export function Opening({
   return (
     <section id="overview" className="bf-opening" ref={ref}>
       <div className="bf-rails">
-        <header className="bf-nav">
-          <Link className="bf-brand" href="#overview">
-            <Image src="/icons/brute.svg" alt="" width={32} height={32} />
-            Brute
-          </Link>
-          <nav aria-label="Landing navigation">
-            {[
-              ["Workflow", "#workflow"],
-              ["Margin", "#margin"],
-              ["Markets", "/markets"],
-              ["Guide", "/guide"],
-            ].map(([s, h]) => (
-              <Link href={h} key={h}>
-                <Rolling>{s}</Rolling>
-              </Link>
-            ))}
-          </nav>
-          <div className="bf-nav-actions">
-            <Link className="bf-nav-guide" href="/architecture">
-              Protocol
-            </Link>
-            <FilmButton href="/trade/sol-usd">Open terminal</FilmButton>
-          </div>
-        </header>
+        <SiteNav />
         <div className="bf-stripe" aria-hidden="true" />
         <div className="bf-hero-text">
           <div>

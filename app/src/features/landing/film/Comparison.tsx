@@ -47,7 +47,7 @@ export function Comparison() {
                     <li key={text}>{text}</li>
                   ))}
                 </ul>
-                <FilmButton href="/guide#position-sizing">
+                <FilmButton href="#position-sizing">
                   Inspect the numbers
                 </FilmButton>
               </div>
@@ -92,7 +92,7 @@ export function Mechanics() {
           </p>
           <div>
             <b>Price formation</b>
-            <a href="/guide#oracle-pricing">See the reference book ↗</a>
+            <a href="#oracle-pricing">See the reference book ↗</a>
           </div>
         </article>
         <article className="bf-detail">
@@ -103,7 +103,7 @@ export function Mechanics() {
           </p>
           <div>
             <b>Position lifecycle</b>
-            <a href="/guide#how-it-works">Follow a sample trade ↗</a>
+            <a href="#how-it-works">Follow a sample trade ↗</a>
           </div>
         </article>
         <article className="bf-proof">

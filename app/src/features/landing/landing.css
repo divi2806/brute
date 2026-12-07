@@ -1,29 +1,9 @@
-body:has(.br-landing) {
-  --paper: #090909;
-  --panel: #101010;
-  --rule: #303030;
-  --main: #f3f3f3;
-  --copy: #b4b4b4;
-  --quiet: #9a9a9a;
-  --frame: 1240px;
-  background: var(--paper);
-  color: var(--main);
-  color-scheme: dark;
-}
-body:has(.br-landing) .exchange-footer {
-  display: none;
-}
-body:has(.br-landing) .exchange-header {
-  background: var(--paper);
-  border-color: var(--rule);
-  backdrop-filter: none;
-}
-body:has(.br-landing) .masthead {
-  max-width: var(--frame);
-  border-inline: 1px solid var(--rule);
-}
 .br-landing {
-  max-width: var(--frame);
+  --panel: #121212;
+  --rule: var(--line);
+  --main: var(--paper);
+  --copy: #b8b8b8;
+  --quiet: #a0a0a0;
   margin: 0 auto;
   border-inline: 1px solid var(--rule);
   font:
@@ -171,7 +151,7 @@ body:has(.br-landing) .masthead {
 }
 .br-landing .br-primary {
   background: var(--main);
-  color: var(--paper);
+  color: var(--night);
   border-color: var(--main);
 }
 .br-landing .br-outline {
@@ -194,8 +174,7 @@ body:has(.br-landing) .masthead {
 .br-strip,
 .br-caption,
 .br-axis,
-.br-receipt-head,
-.br-close-actions {
+.br-receipt-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -206,7 +185,6 @@ body:has(.br-landing) .masthead {
   border-bottom: 1px solid var(--rule);
 }
 .br-market,
-.br-brand,
 .br-source {
   display: inline-flex;
   align-items: center;
@@ -239,7 +217,7 @@ body:has(.br-landing) .masthead {
   height: 190px;
   overflow: visible;
 }
-.br-landing svg text:not(#br-close-type) {
+.br-landing svg text {
   font: 11px var(--mono);
   fill: var(--quiet);
 }
@@ -768,70 +746,6 @@ body:has(.br-landing) .masthead {
   opacity: 1;
   transform: none;
 }
-.br-close-top {
-  padding: 72px var(--pad) 48px;
-}
-.br-close-top > svg {
-  width: 100%;
-  display: block;
-  margin: 12px 0 22px;
-}
-#br-close-type {
-  font:
-    540 137px Inter,
-    sans-serif;
-  letter-spacing: -0.07em;
-}
-.br-close-actions p {
-  max-width: 420px;
-}
-.br-footer-grid {
-  display: grid;
-  grid-template-columns: 2fr repeat(3, 1fr);
-  gap: 24px;
-  border-top: 1px solid var(--rule);
-  padding: 44px var(--pad) 28px;
-}
-.br-brand {
-  font:
-    650 27px/1 Inter,
-    sans-serif;
-  letter-spacing: -0.07em;
-}
-.br-footer-grid p {
-  font-size: 13px;
-  margin-top: 12px;
-}
-.br-footer-grid nav {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-}
-.br-footer-grid nav strong {
-  font-size: 12px;
-  margin-bottom: 7px;
-}
-.br-footer-grid nav a {
-  font-size: 13px;
-  color: var(--copy);
-}
-.br-footer-grid nav a:hover {
-  color: white;
-  text-decoration: underline;
-}
-.br-endmark {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  mask-image: linear-gradient(black 8%, transparent 100%);
-}
-.br-landing .br-endmark text:not(#br-close-type) {
-  font:
-    720 254px Inter,
-    sans-serif;
-  fill: #a1a1a1;
-  letter-spacing: -0.08em;
-}
 @media (min-width: 801px) {
   .br-section:is(#position-sizing, #how-it-works, #market-hours, #questions) {
     content-visibility: auto;
@@ -865,9 +779,6 @@ body:has(.br-landing) .masthead {
     padding-block: 56px;
   }
   .br-controls {
-    flex-wrap: wrap;
-  }
-  .br-close-actions {
     flex-wrap: wrap;
   }
 }
@@ -1043,7 +954,7 @@ body:has(.br-landing) .masthead {
   .br-landing thead th:first-child {
     position: sticky;
     left: 0;
-    background: var(--paper);
+    background: var(--night);
     box-shadow: 1px 0 var(--rule);
     padding-right: 10px;
   }
@@ -1055,22 +966,6 @@ body:has(.br-landing) .masthead {
   }
   .br-calendar {
     padding: 20px;
-  }
-  .br-close-top {
-    padding: 48px var(--pad) 32px;
-  }
-  .br-close-actions {
-    align-items: start;
-    flex-direction: column;
-    gap: 18px;
-  }
-  .br-footer-grid {
-    grid-template-columns: 1fr 1fr;
-    padding: 28px var(--pad);
-    gap: 22px 12px;
-  }
-  .br-footer-grid p {
-    margin-top: 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1122,9 +1017,6 @@ body:has(.br-landing) .masthead {
 @media (prefers-reduced-motion: reduce) {
   .br-landing h2 span {
     color: var(--main) !important;
-  }
-  .br-scroll-fill {
-    width: 1000px;
   }
 }
 

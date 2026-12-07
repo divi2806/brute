@@ -16,6 +16,7 @@ const destinations = [
 
 export function ExchangeHeader() {
   const pathname = usePathname();
+  const editorial = ["/", "/guide", "/architecture"].includes(pathname);
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
@@ -29,7 +30,7 @@ export function ExchangeHeader() {
     dialog.current?.showModal();
   }
   useEffect(() => {
-    if (pathname === "/") return;
+    if (editorial) return;
     function shortcut(e: KeyboardEvent) {
       if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
@@ -38,11 +39,11 @@ export function ExchangeHeader() {
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [pathname]);
+  }, [editorial]);
   useEffect(() => {
     dialog.current?.close();
   }, [pathname]);
-  if (pathname === "/") return null;
+  if (editorial) return null;
   return (
     <header className="exchange-header" data-trading={pathname.startsWith("/trade") || undefined}>
       <div className="masthead">

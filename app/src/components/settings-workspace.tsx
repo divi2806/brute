@@ -391,7 +391,7 @@ function SettingsPage({
         </div>
       </section>
 
-      <aside className="flex flex-col gap-4">
+      <aside className="flex flex-col gap-4" id="faucet" style={{ scrollMarginTop: 88 }}>
         <div className="rounded-xl border border-border bg-muted/35 p-5">
           <div className="mb-4 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-foreground">

@@ -8,7 +8,7 @@ import { Opening } from "@/features/landing/film/Opening";
 import { Workflow } from "@/features/landing/film/Workflow";
 import { Comparison, Mechanics } from "@/features/landing/film/Comparison";
 import { Ending } from "@/features/landing/film/Ending";
-import "@/features/landing/film/film.css";
+import { GuideChapters } from "@/features/landing/FieldGuide";
 
 const oldRoutes: Record<string, string> = {
   home: "/",
@@ -18,17 +18,6 @@ const oldRoutes: Record<string, string> = {
   settings: "/settings",
   architecture: "/architecture",
 };
-const guideSections = new Set([
-  "primer",
-  "sol-study",
-  "position-sizing",
-  "oracle-pricing",
-  "how-it-works",
-  "listed-title",
-  "market-hours",
-  "questions",
-  "open-terminal",
-]);
 export function HomePage() {
   const ref = useRef<HTMLElement>(null);
   const router = useRouter();
@@ -37,7 +26,6 @@ export function HomePage() {
     function restoreBookmark() {
       const hash = window.location.hash.slice(1);
       if (Object.hasOwn(oldRoutes, hash)) router.replace(oldRoutes[hash]);
-      else if (guideSections.has(hash)) router.replace("/guide#" + hash);
     }
     restoreBookmark();
     window.addEventListener("hashchange", restoreBookmark);
@@ -69,6 +57,7 @@ export function HomePage() {
           <Comparison />
           <Mechanics />
           <Ending history={history} />
+          <GuideChapters />
         </main>
       </LandingQuotes>
     </MotionConfig>

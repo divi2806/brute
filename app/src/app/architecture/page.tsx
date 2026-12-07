@@ -1,3 +1,5 @@
+import { SiteNav } from "@/features/landing/film/SiteNav";
+import "@/features/landing/guide.css";
 import {
   Bot,
   CandlestickChart,
@@ -43,67 +45,40 @@ const simpleStack = [
 
 export default function ArchitecturePage() {
   return (
-    <>
-      <main className="exchange-main space-y-6">
-        <header className="architecture-intro">
-          <span className="eyebrow">Protocol architecture</span>
-          <h1>Wallet to settlement</h1>
-          <p>
-            Follow a trade from the wallet through Pyth price verification to
-            the Brute collateral vault on Solana devnet.
-          </p>
+    <main className="bf-film bf-editorial">
+      <SiteNav />
+      <div className="bf-protocol">
+        <header className="bf-protocol-hero">
+          <div className="bf-tag">Protocol architecture</div>
+          <h1>Wallet to settlement.</h1>
+          <p>Follow a trade from your wallet through Pyth price verification to the Brute collateral vault on Solana devnet.</p>
         </header>
-        <section className="architecture-stack">
+        <div className="bf-stripe" aria-hidden="true" />
+        <section aria-label="Protocol components" className="bf-matrix">
           {simpleStack.map(({ title, body, icon: Icon }) => (
             <article key={title}>
-              <Icon size={24} />
+              <Icon size={24} aria-hidden="true" />
               <h2>{title}</h2>
               <p>{body}</p>
             </article>
           ))}
         </section>
-        <section className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-          <div className="rounded-xl border border-border bg-muted/45 p-5">
-            <p className="text-xs uppercase text-muted-foreground">
-              Trade lifecycle
-            </p>
-            <div className="mt-4 space-y-2">
-              {architecture.flows.map((flow, index) => (
-                <div
-                  key={flow}
-                  className="flex gap-3 rounded-md border border-border/60 bg-background/40 p-3"
-                >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-muted font-mono text-[11px] font-bold text-foreground">
-                    {index + 1}
-                  </span>
-                  <span className="text-sm text-muted-foreground">{flow}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-muted/45 p-5">
-            <p className="text-xs uppercase text-muted-foreground">
-              What runs where
-            </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {architecture.layers.slice(0, 4).map((layer) => (
-                <div
-                  key={layer.name}
-                  className="rounded-lg border border-border bg-background/40 p-4"
-                >
-                  <h2 className="text-sm font-bold">{layer.name}</h2>
-                  <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
-                    {layer.items.slice(0, 3).map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      </main>
-    </>
+        <div className="bf-protocol-details">
+          <section>
+            <h2>Trade lifecycle</h2>
+            <ol>{architecture.flows.map(flow => <li key={flow}>{flow}</li>)}</ol>
+          </section>
+          <section>
+            <h2>What runs where</h2>
+            {architecture.layers.map(layer => (
+              <div key={layer.name}>
+                <h3>{layer.name}</h3>
+                <ul>{layer.items.slice(0, 3).map(item => <li key={item}>{item}</li>)}</ul>
+              </div>
+            ))}
+          </section>
+        </div>
+      </div>
+    </main>
   );
 }

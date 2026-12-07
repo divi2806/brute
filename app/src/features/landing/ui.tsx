@@ -2,14 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { cva } from "class-variance-authority";
 import { cn } from "@/lib/utils";
-import {
-  motion,
-  useScroll,
-  useSpring,
-  useTransform,
-  type MotionValue,
-} from "motion/react";
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 const button = cva("br-button", {
   variants: { kind: { primary: "br-primary", outline: "br-outline" } },
@@ -32,51 +25,11 @@ export function Actions({
     </div>
   );
 }
-function Word({
-  word,
-  index,
-  count,
-  progress,
-}: {
-  word: string;
-  index: number;
-  count: number;
-  progress: MotionValue<number>;
-}) {
-  const color = useTransform(
-    progress,
-    [index / count, (index + 1) / count],
-    ["#ababab", "#f3f3f3"],
-  );
-  return <motion.span style={{ color }}>{word} </motion.span>;
-}
-export function Heading({
-  label,
-  children,
-}: {
-  label: string;
-  children: string;
-}) {
-  const ref = useRef<HTMLHeadingElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start 95%", "end 66%"],
-  });
-  const progress = useSpring(scrollYProgress, { stiffness: 95, damping: 24 });
-  const words = children.split(" ");
+export function Heading({ label, children }: { label: string; children: string }) {
   return (
     <>
-      <div className="br-label">{label}</div>
-      <h2 ref={ref} aria-label={children}>
-        <span aria-hidden="true">
-          {words.map((word, index) => (
-            <Word
-              key={index}
-              {...{ word, index, progress, count: words.length }}
-            />
-          ))}
-        </span>
-      </h2>
+      <div className="bf-chapter-label"><a href="#guide-index">Trader guide</a><span aria-hidden="true">/</span><span>{label}</span></div>
+      <h2>{children}</h2>
     </>
   );
 }
