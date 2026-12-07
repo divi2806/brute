@@ -1,0 +1,23 @@
+FROM node:22-bookworm-slim AS base
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+
+FROM base AS build
+COPY package.json package-lock.json ./
+COPY prisma ./prisma
+RUN npm ci --include=dev
+COPY . .
+ARG NEXT_PUBLIC_BRUTE_PROGRAM_ID
+ARG NEXT_PUBLIC_BRUTE_MINT
+ARG NEXT_PUBLIC_SOLANA_RPC_URL
+ARG NEXT_PUBLIC_PYTH_HERMES_URL
+RUN BRUTE_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1 npm run build
+
+FROM base AS runtime
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
+COPY --from=build --chown=node:node /app/node_modules/.prisma/client ./node_modules/.prisma/client
+USER node
+CMD ["node", "server.js"]

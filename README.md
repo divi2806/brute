@@ -10,8 +10,8 @@ This repo includes the on-chain Anchor program, Next.js frontend, API routes, Py
 | --- | --- |
 | Product | Brute |
 | Network | Solana devnet |
-| Web and API | [Public devnet terminal](https://brute-public-devnet.vercel.app/trade/sol-usd) |
-| Release status | [Live dependency checks](https://brute-public-devnet.vercel.app/api/ready) |
+| Web and API | [Public devnet terminal](https://brute-public-devnet.up.railway.app/trade/sol-usd) |
+| Release status | [Live dependency checks](https://brute-public-devnet.up.railway.app/api/ready) |
 | Target program | `DS5WZYJHzes3oa19eX6hiZU15d782AhZKRVkuUkXfu3Y` |
 | BRUTE mint | `CSQrXHzLnVQMhrskW21Qepsz7jdxTkoo4qDkm2qNgHpc` |
 
@@ -229,7 +229,7 @@ npm --prefix app run keeper:orders
 
 ## Deployment
 
-Use the [public devnet release plan](docs/devnet-release.md) for the existing deployment, environment variables, migration order, program deployment and rollback. The app directory is the build root for Vercel and the Railway workers.
+Use the [public devnet release plan](docs/devnet-release.md) for the existing deployment, environment variables, migration order, program deployment and rollback. Railway builds the web service and the three workers from the app directory.
 
 ## Security Status
 

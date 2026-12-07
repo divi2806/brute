@@ -1,14 +1,14 @@
 # Public devnet release
 
-Brute runs a Next.js terminal and API on Vercel. Wallets sign devnet transactions directly. Railway hosts Postgres, a finalized event indexer, a trigger keeper, and a permissionless liquidation worker. Postgres stores indexed history and signed trigger requests. The Solana program owns balances, positions, limits, and settlement.
+The Brute Railway project hosts the Next.js terminal and API, Postgres, a finalized event indexer, a trigger keeper, and a liquidation worker. Wallets sign transactions on Solana devnet. Postgres stores indexed history and signed trigger requests. The Solana program owns balances, positions, limits, and settlement.
 
-[Terminal](https://brute-public-devnet.vercel.app/trade/sol-usd) · [Live readiness](https://brute-public-devnet.vercel.app/api/ready) · [Railway project](https://railway.com/project/7eb94f26-8610-4245-bfd5-b68f4c6216cd)
+[Terminal](https://brute-public-devnet.up.railway.app/trade/sol-usd) · [Live readiness](https://brute-public-devnet.up.railway.app/api/ready) · [Railway project](https://railway.com/project/7eb94f26-8610-4245-bfd5-b68f4c6216cd)
 ## Release ledger
 
 | Component | Evidence and acceptance |
 | --- | --- |
-| Web/API | The production alias served the SOL terminal, candle history, order list, and indexed trades. The chart and reference tape rendered on desktop (1512 px) and mobile (390 px). |
-| Database | New Postgres volume and four Prisma migrations applied. Each hosted service has its own database login with table-specific grants. Web connections require TLS and use a two-connection pool per function instance. |
+| Web/API | The Railway domain served the landing page and SOL terminal at 1512 px and 390 px. Health, candle history, orders and indexed trades passed the public HTTP checks. Readiness returned 503 while the program was absent and the indexer had no finalized transaction to checkpoint. |
+| Database | New Postgres volume and four Prisma migrations applied. Each hosted service has its own database login with table-specific grants. The Railway web service uses private networking, TLS and a three-connection pool per replica. |
 | Collateral | The six-decimal devnet BRUTE mint is `CSQrXHzLnVQMhrskW21Qepsz7jdxTkoo4qDkm2qNgHpc`. A hosted faucet claim finalized. A repeated claim returned HTTP 429. [Confirmed devnet transaction](https://explorer.solana.com/tx/58BMbD2Ya4YyssKcxfsb2k3GJnRe7v8ZJixBb5yBmzckEgke9F3i3Rb8eSdrNsbSW6vBN7qXwiisJDaiuQcCgMbN?cluster=devnet) |
 | Program | Target `DS5WZYJHzes3oa19eX6hiZU15d782AhZKRVkuUkXfu3Y`. Deployment requires additional devnet SOL in fee payer `9qD4gVeQuFT7oBXWvGJ5Kj7y8yGFowAaou7GoPtNCTU8`. Check the executable and program-data account before treating the address as live. |
 | Workers | All three worker services deployed. An operating process can still have a failed work cycle. Check the heartbeat and the logs. The keeper needs the initialized protocol and its registered signing key. |
@@ -36,7 +36,7 @@ solana balance --keypair "$BRUTE_UPGRADE_AUTHORITY_KEYPAIR" --url "$SOLANA_RPC_U
 bash scripts/deploy.sh --initial
 (cd app && npx --no-install tsx scripts/bootstrap-devnet.ts)
 bash scripts/deploy.sh --check
-node app/scripts/smoke-devnet.mjs https://brute-public-devnet.vercel.app
+node app/scripts/smoke-devnet.mjs https://brute-public-devnet.up.railway.app
 ```
 
 For later upgrades, preserve the existing program ID and account layouts. Build and test the exact revision, archive the previous binary and IDL, then use `bash scripts/deploy.sh --upgrade`. Reuse the deployment buffer for an interrupted upload. Check the program deploy slot after confirmation.
@@ -45,7 +45,7 @@ For later upgrades, preserve the existing program ID and account layouts. Build 
 
 | Service | Settings |
 | --- | --- |
-| Vercel web/API | Project root `app`, Next.js preset, Node 22, `npm run build`. Set `NEXT_PUBLIC_BRUTE_PROGRAM_ID`, `NEXT_PUBLIC_BRUTE_MINT`, public browser HTTP/WS-capable `NEXT_PUBLIC_SOLANA_RPC_URL`, private `SOLANA_RPC_URL`, and web-role `DATABASE_URL`. The dedicated `BRUTE_FAUCET_AUTHORITY` lives only here. |
+| Railway web/API | Upload `app` as the build root. Set `RAILWAY_DOCKERFILE_PATH=Dockerfile.web` and `PORT=3000`. Route the public domain to port 3000 and set the deployment healthcheck to `/api/health`. Set `NEXT_PUBLIC_BRUTE_PROGRAM_ID`, `NEXT_PUBLIC_BRUTE_MINT`, public browser HTTP/WS-capable `NEXT_PUBLIC_SOLANA_RPC_URL`, private `SOLANA_RPC_URL`, and web-role `DATABASE_URL`. Set the dedicated devnet mint signer in the web service’s runtime variable `BRUTE_FAUCET_AUTHORITY`. |
 | Indexer | Worker image built from `app/Dockerfile`, `WORKER_ROLE=indexer`, private Railway database URL, same program and RPC. The default cycle is 120 seconds. Use an archival endpoint when recovering old signatures. |
 | Trigger keeper | Same image with `WORKER_ROLE=keeper`. Set `KEEPER_PRIVATE_KEY` to the registered trigger signer. Enable `BRUTE_TRIGGER_ORDERS_ENABLED=true` on both keeper and web after verification. The API also checks the keeper heartbeat before accepting a new order. |
 | Liquidator | Same image with `WORKER_ROLE=liquidator`. Use a separate funded devnet signer and the liquidator database login. The program checks eligibility for each liquidation. |
@@ -60,7 +60,7 @@ For an empty database run `npm ci` and `npm run db:deploy` from `app` with a mig
 
 The first indexer pass starts with the newest 100 finalized program transactions. Later passes paginate back to the last stored signature. Replaying a transaction repairs decoded fields and preserves existing event IDs. A manual older page uses `INDEX_BEFORE=<oldest-signature> npm run indexer:backfill`. Continue with the oldest signature printed by each run until a page is empty. Each release database belongs to one program and cluster.
 
-For each worker, deploy the same app directory with `railway up app --path-as-root --service <role> --detach` from the repository root. Check `railway logs --service <role> --lines 30` for completed cycles. Deploy the matching web revision from `app` with `vercel deploy --prod`. Public variables are embedded at build time. Rebuild when they change.
+For each worker, deploy the same app directory with `railway up app --path-as-root --service <role> --detach` from the repository root. Check `railway logs --service <role> --lines 30` for completed cycles. Deploy the matching web revision from the repository root with `railway up app --path-as-root --service web --environment production --detach`. The web image embeds the public variables during the build. Rebuild when they change. Verify `/api/health` for HTTP availability and `/api/ready` for trading readiness.
 
 ## Public acceptance and operations
 
@@ -69,7 +69,7 @@ For each worker, deploy the same app directory with `railway up app --path-as-ro
 - Place and cancel a signed trigger. Execute a separate eligible trigger on devnet and reconcile the close with its indexed signature. The keeper is trusted to validate the off-chain wallet intent. The program checks signer, position identity, size, direction, threshold and oracle.
 - Monitor `/api/ready`, worker failure logs, fee-payer balances, Pyth publish ages, database capacity, reserve balance and RPC rate limits. Readiness returns 503 on dependency or heartbeat failure. A healthy indexer must continue checking even during quiet markets.
 - Railway rejected the requested daily backup schedule because managed backups require its Pro plan. Enable them under an approved plan or schedule encrypted `pg_dump` exports to operator-owned storage. Validate a database restore in a separate database. Update the operator's alert destination and test an alert by stopping a worker in staging. Keep a record of the deployment tree, binary hash, program slot, database migration status and wallet test signatures.
-- If new orders fail, disable trigger creation at the web and review pending orders with the keeper operator. Pause markets through the protocol authority when needed. Preserve the order database and finalized signatures during recovery. Roll back the web and worker releases together to a revision compatible with the live program and schema. A web rollback alone cannot revert an on-chain program. [Vercel promotion and rollback](https://vercel.com/docs/deployments/promoting-a-deployment)
+- If new orders fail, disable trigger creation at the web and review pending orders with the keeper operator. Pause markets through the protocol authority when needed. Preserve the order database and finalized signatures during recovery. Roll back the web and worker releases together to a revision compatible with the live program and schema. A web rollback alone cannot revert an on-chain program. [Railway deployments](https://docs.railway.com/deployments)
 - Before a real-funds release, separately review the protocol and its economic model, audit the signer and oracle trust assumptions, establish reserve sizing and custody, and resolve or assess production dependency advisories. Public devnet uses test collateral.
 
 ## Remaining work in order
