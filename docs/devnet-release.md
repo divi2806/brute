@@ -7,24 +7,24 @@ The Brute Railway project hosts the Next.js terminal and API, Postgres, a finali
 
 | Component | Evidence and acceptance |
 | --- | --- |
-| Web/API | The Railway domain served the landing page and SOL terminal at 1512 px and 390 px. Health, candle history, orders and indexed trades passed the public HTTP checks. Readiness returned 503 while the program was absent and the indexer had no finalized transaction to checkpoint. |
+| Web/API | The Railway domain served the landing page and SOL terminal at 1512 px and 390 px. Health, candle history, orders and indexed trades passed the public HTTP checks. The release checks include program identity, database access, the finalized indexer checkpoint and worker heartbeats. |
 | Database | New Postgres volume and four Prisma migrations applied. Each hosted service has its own database login with table-specific grants. The Railway web service uses private networking, TLS and a three-connection pool per replica. |
 | Collateral | The six-decimal devnet BRUTE mint is `CSQrXHzLnVQMhrskW21Qepsz7jdxTkoo4qDkm2qNgHpc`. A hosted faucet claim finalized. A repeated claim returned HTTP 429. [Confirmed devnet transaction](https://explorer.solana.com/tx/58BMbD2Ya4YyssKcxfsb2k3GJnRe7v8ZJixBb5yBmzckEgke9F3i3Rb8eSdrNsbSW6vBN7qXwiisJDaiuQcCgMbN?cluster=devnet) |
-| Program | Target `DS5WZYJHzes3oa19eX6hiZU15d782AhZKRVkuUkXfu3Y`. Deployment requires additional devnet SOL in fee payer `9qD4gVeQuFT7oBXWvGJ5Kj7y8yGFowAaou7GoPtNCTU8`. Check the executable and program-data account before treating the address as live. |
+| Program | Deployed at slot `530530652` on Solana devnet. The 494,672 executable bytes matched the SBPF v3 release build, SHA-256 `5d6bb0230f73e577f71ea010169af87133a82d4e0b920c327ca9ea36948e1503`. [Deployment transaction](https://explorer.solana.com/tx/14E5nEnUSA7qPvRZWAvdHoQRyRQCpgrzPsjx9G878RQT4P2yv4EV1PRySjnm8EWyNZr9dAkoRZ1z93T9UyB1Wez?cluster=devnet) |
 | Workers | All three worker services deployed. An operating process can still have a failed work cycle. Check the heartbeat and the logs. The keeper needs the initialized protocol and its registered signing key. |
-| Markets | Bootstrap creates eight market PDAs, checks the configured mint and authority, and seeds 100,000 test BRUTE into the settlement reserve before creating the first market. |
-| Verification | A local validator exercised initialization, reserve funding, deposit, long, short, normal close, authorized trigger close, rejected trigger, and withdrawal. The hosted acceptance flow below remains the public-trading release gate. |
+| Markets | All eight market accounts were initialized after the reserve received 100,000 test BRUTE. [Reserve funding transaction](https://explorer.solana.com/tx/3wKjAyBYga3Xdb5jK4mT7EkQ5zWkJ9UrXyCCVvFzQhzKpiH5m4cGWAi1pj89UvkQaUQwbhjzQAEG2wdGgj3ihsXg?cluster=devnet) |
+| Verification | A test wallet deposited 5 BRUTE through the Railway terminal, opened and closed a SOL/USD long, opened a second long, and withdrew its remaining 4.998005 BRUTE. The operator cancelled one wallet-signed trigger and the keeper settled another. The wallet finished with zero protocol collateral and zero positions. [Indexed wallet history](https://brute-public-devnet.up.railway.app/api/trades?address=DRi6Y9VScnSfkkG9t38T3ZvnrkbYDxEbrd2eZmrAHsJ1) · [Keeper settlement](https://explorer.solana.com/tx/2E8YPL1oKj8mMGPKVQFZ4nUFuQCEoFN8t71G76fXL88McLEppfSovWJTUW7GzhdZyeZgW8LnkU4Rs3VwFiVDNRyj?cluster=devnet) |
 
 The previous deployment at brute-tan.vercel.app used a different program, mint and database. Users with balances or positions there need that deployment to manage them.
 
-## Finish the on-chain release
+## On-chain release procedure
 
-1. **Fund and verify.** Transfer devnet SOL to the fee payer above. The public RPC no longer serves airdrops. Use the [official devnet faucet](https://faucet.solana.com/). The target binary was 524,320 bytes during verification. Query current rent and allow for the upload buffer, execution fees, and account creation. This deployment uses devnet test SOL throughout.
-2. **Deploy the binary.** On the release machine, use the Agave toolchain that provides cargo-build-sbf 4.x with platform-tools v1.57. The key directory holds the program identity, bootstrap, keeper and faucet signers. The wallet selected below is the upgrade authority. Store encrypted backups under the operator's control.
+1. **Fund and verify.** Verify the deployment fee payer `9qD4gVeQuFT7oBXWvGJ5Kj7y8yGFowAaou7GoPtNCTU8` and its devnet SOL balance. The public RPC no longer serves airdrops. Use the [official devnet faucet](https://faucet.solana.com/). The release binary was 494,672 bytes. Query current rent and allow for the upload buffer, execution fees, and account creation. This deployment uses devnet test SOL throughout.
+2. **Deploy the binary.** On the release machine, use the Agave toolchain that provides cargo-build-sbf 4.x with platform-tools v1.57 and the SBPF v3 target. The key directory holds the program identity, bootstrap, keeper and faucet signers. The wallet selected below is the upgrade authority. Store encrypted backups under the operator's control.
 3. **Initialize.** Run the bootstrap script with the same program ID and keys. The first initialization requires the upgrade authority's signature. The bootstrap verifies the mint, fills the operational fee wallets to their target balances and creates missing markets. Reuse the same key directory on retries.
 4. **Check operation.** Allow two worker cycles. Require HTTP 200 from readiness and a successful signed round trip before announcing that trading is open.
 
-From the repository root on the release machine:
+For a first deployment, run the following from the repository root on the release machine. For the existing public program, use `--check` to verify the selected authority and `--upgrade` for a reviewed upgrade.
 
 ```sh
 export PATH="$HOME/.local/share/solana/install/releases/stable-e4e3aa496c639c96c542cf69fb4cb11afdc9862a/solana-release/bin:$PATH"
@@ -76,8 +76,6 @@ For each worker, deploy the same app directory with `railway up app --path-as-ro
 
 | Priority | Owner | Done when |
 | --- | --- | --- |
-| 1. Devnet funding and initialization | Release operator | The fee payer is funded, the executable is deployed, the reserve and eight market accounts exist, and every enabled worker reports a successful cycle. |
-| 2. Public trading acceptance | Release operator | A disposable wallet completes a signed deposit, open, close and withdrawal through the public terminal. Its activity matches the finalized chain and indexed history. |
-| 3. Availability | Infrastructure owner | A dedicated RPC meets the expected request load, active markets have fresh settlement feeds, a missed worker heartbeat pages an operator, and a restored backup can serve the API. |
-| 4. Release reproducibility | Repository owner | The reviewed source is in version control and the hosting projects deploy a tested revision with a recorded binary hash. The initial deployments were direct CLI uploads. |
-| 5. Dependency review | Maintainer | Review or replace the remaining advisories in the runtime dependency tree. The release audit reported zero critical, ten high and seventeen moderate findings after compatible upgrades. Re-run the audit for each release. |
+| 1. Availability | Infrastructure owner | A dedicated RPC meets the expected request load, active markets have fresh settlement feeds, a missed worker heartbeat pages an operator, and a restored backup can serve the API. |
+| 2. Release reproducibility | Repository owner | The reviewed source is in version control and the hosting projects deploy a tested revision with a recorded binary hash. The initial deployments were direct CLI uploads. |
+| 3. Dependency review | Maintainer | Review or replace the remaining advisories in the runtime dependency tree. The release audit reported zero critical, ten high and seventeen moderate findings after compatible upgrades. Re-run the audit for each release. |
