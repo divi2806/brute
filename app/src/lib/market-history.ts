@@ -8,7 +8,7 @@ export type History = {
 };
 const cache = new Map<string, { expires: number; request: Promise<History> }>();
 
-function cleanBars(rows: Candle[]) {
+export function cleanBars(rows: Candle[], requireBars = true) {
   const unique = new Map<number, Candle>();
   for (const row of rows) {
     if (
@@ -25,7 +25,7 @@ function cleanBars(rows: Candle[]) {
       unique.set(row.time, row);
   }
   const bars = Array.from(unique.values()).sort((a, b) => a.time - b.time);
-  if (!bars.length) throw new Error("No valid market candles");
+  if (requireBars && !bars.length) throw new Error("No valid market candles");
   return bars;
 }
 
@@ -87,23 +87,23 @@ async function readHistory(
   count: number,
 ): Promise<History> {
   try {
-    return await referenceHistory(market, minutes, count);
-  } catch {}
-
-  try {
     const params = new URLSearchParams({
       market: market.key,
       resolution: String(minutes),
       count: String(count),
     });
     const response = await fetch("/api/candles?" + params, {
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) throw new Error("History unavailable");
     const { candles, source } = await response.json();
     if (!Array.isArray(candles) || !candles.length)
       throw new Error("No candles");
     return { candles: cleanBars(candles), source: source === "hyperliquid-perp" ? "Hyperliquid perp" : "Pyth Benchmarks" };
+  } catch {}
+
+  try {
+    return await referenceHistory(market, minutes, count);
   } catch {}
 
   if (market.category !== "Crypto")

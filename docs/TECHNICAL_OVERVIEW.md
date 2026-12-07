@@ -311,7 +311,7 @@ The endpoint:
 4. Calls OpenCode-compatible chat completions with `LLM_BASE_URL`, `LLM_MODEL`, and `OPENCODE_API_KEY`.
 5. Returns compact JSON with `LONG`, `SHORT`, or `WAIT`.
 
-The frontend renders this in the Trade page right sidebar under `Brute AI Signal`. It is not a portfolio feature and it does not currently persist chat history.
+The terminal displays the result under **Signal**. When OpenCode is unavailable, the original momentum calculation uses the two closing-price averages. Stale or insufficient data returns WAIT with no proposed levels. Analysis never submits an order.
 
 ## Frontend Pages
 

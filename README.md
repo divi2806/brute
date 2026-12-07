@@ -90,15 +90,15 @@ Implementation file:
 app/src/app/api/agent/signal/route.ts
 ```
 
-UI location: the agent is in the Trade tab, right sidebar, inside the `Brute AI Signal` card. It is not in the Portfolio page. Press `Analyze` and the app sends the selected market to `/api/agent/signal`.
+Open **Signal** beneath the trading chart and select **Analyze** to request analysis for the selected market.
 
-The endpoint reads recent candles from `/api/candles`, pulls the current Pyth price, computes lightweight momentum features, and calls:
+The endpoint reads the same five-minute history served by `/api/candles`, checks a Pyth price from Solana devnet or Hermes, computes lightweight momentum features, and calls:
 
 ```text
 ${LLM_BASE_URL}/chat/completions
 ```
 
-using `LLM_MODEL`. If `OPENCODE_API_KEY` is missing or the provider is unavailable, the route reports that live analysis is unavailable. Agent responses are currently stateless request/response results and are not stored as chat history in the database.
+using `LLM_MODEL`. If the key is missing or the provider fails, **Momentum rules** compares the six most recent closes with the preceding twelve. The panel shows **WAIT** when the oracle or candle history cannot support a signal. The trader reviews and signs each order. Agent responses are currently stateless request/response results and are not stored as chat history in the database.
 
 ## API Routes
 

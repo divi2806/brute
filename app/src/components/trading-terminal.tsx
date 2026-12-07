@@ -418,7 +418,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
         body: JSON.stringify({ marketKey: selected.key }),
       });
       const payload = await response.json();
-      if (!response.ok || !payload.signal || payload.source !== "opencode")
+      if (!response.ok || !payload.signal || !["opencode", "fallback"].includes(payload.source))
         throw new Error(payload.error || "Signal unavailable.");
       if (request === signalRequest.current) setAgentSignal(payload);
     } catch (error: any) {
@@ -924,9 +924,9 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                   <AgentSignalCard
                     signal={agentSignal.signal}
                     market={selected}
-                    price={selectedPrice}
-                    confidenceBps={selectedConfidenceBps}
-                    statusLabel={selectedMarketStatus.label}
+                    price={agentSignal.oraclePrice}
+                    confidenceBps={agentSignal.confidenceBps}
+                    statusLabel={agentSignal.status.label}
                     source={agentSignal.source}
                   />
                 ) : (
@@ -1318,21 +1318,21 @@ function AgentSignalCard({
 }: {
   signal: any;
   market: MarketConfig;
-  price: number;
-  confidenceBps: number;
+  price: number | null;
+  confidenceBps: number | null;
   statusLabel: string;
   source: string;
 }) {
   const bias = String(signal.bias ?? "WAIT").toUpperCase();
-  const confidence = Math.max(0, Math.min(100, Number(signal.confidence ?? 0)));
-  const entry = Number(signal.entry || price || 0);
+  const confidence = signal.confidence == null ? null : Math.max(0, Math.min(100, Number(signal.confidence)));
+  const entry = Number(signal.entry ?? 0);
   const invalidation = Number(signal.invalidation || 0);
   const takeProfit = Number(signal.takeProfit || 0);
   const levels = [invalidation, entry, takeProfit].filter(
     (value) => Number.isFinite(value) && value > 0,
   );
-  const low = levels.length ? Math.min(...levels) : price * 0.995;
-  const high = levels.length ? Math.max(...levels) : price * 1.005;
+  const low = levels.length ? Math.min(...levels) : 0;
+  const high = levels.length ? Math.max(...levels) : 0;
   const scale = (value: number) => {
     if (!value || high === low) return 50;
     return Math.max(4, Math.min(96, ((value - low) / (high - low)) * 100));
@@ -1350,17 +1350,17 @@ function AgentSignalCard({
                 {bias}
               </span>
               <span className="pb-1 font-mono text-xs text-muted-foreground">
-                {source}
+                {source === "opencode" ? "OpenCode AI" : "Momentum rules"}
               </span>
             </div>
           </div>
           <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-border/70 bg-background/65">
             <div
               className="absolute inset-1 rounded-full bg-neutral-500/20"
-              style={{ clipPath: `inset(${100 - confidence}% 0 0 0)` }}
+              style={{ clipPath: `inset(${100 - (confidence ?? 0)}% 0 0 0)` }}
             />
             <div className="relative text-center">
-              <p className="font-mono text-lg font-black">{confidence}</p>
+              <p className="font-mono text-lg font-black">{confidence ?? "—"}</p>
               <p className="text-[9px] text-muted-foreground">CONF</p>
             </div>
           </div>
@@ -1393,7 +1393,7 @@ function AgentSignalCard({
       <div className="grid grid-cols-3 gap-2 font-mono text-[10px]">
         <MetricMini
           label="Oracle conf"
-          value={`${confidenceBps.toFixed(2)} bps`}
+          value={confidenceBps == null ? "—" : `${confidenceBps.toFixed(2)} bps`}
         />
         <MetricMini label="Status" value={statusLabel} />
         <MetricMini label="Mark" value={price ? formatUsd(price) : "---"} />
@@ -1402,7 +1402,7 @@ function AgentSignalCard({
       <div className="grid gap-2">
         <div className="rounded-md border border-border/60 bg-background/40 p-3">
           <p className="mb-1 text-[10px] uppercase text-muted-foreground">
-            Agent thesis
+            Signal rationale
           </p>
           <p className="text-[11px] leading-relaxed text-foreground/85">
             {signal.rationale}

@@ -1,7 +1,7 @@
 import { BorshAccountsCoder, type Idl } from "@coral-xyz/anchor";
 import type { AccountInfo, Connection, PublicKey } from "@solana/web3.js";
 import { getPythPriceFeedAccount, pdas, PROGRAM_ID } from "./brute-client";
-import { FEEDS, MARKETS } from "./feeds";
+import { FEEDS, MARKETS, type MarketConfig } from "./feeds";
 import idl from "./brute-idl.json";
 import { MICRO } from "./utils";
 
@@ -74,6 +74,11 @@ function oracleQuote(
   return Number.isFinite(price) && price > 0 && publishTime > 0
     ? { price, conf, publishTime, priceMicroUsd: Math.round(price * MICRO) }
     : null;
+}
+
+export async function fetchSettlementQuote(connection: Connection, market: MarketConfig) {
+  const data = await connection.getAccountInfo(getPythPriceFeedAccount(market.feedKey), "confirmed");
+  return oracleQuote(data, FEEDS[market.feedKey]);
 }
 
 export async function fetchMarketSnapshot(connection: Connection) {
