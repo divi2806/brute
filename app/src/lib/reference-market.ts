@@ -29,3 +29,59 @@ export async function referenceInfo<T>(
   if (!response.ok) throw new Error("Reference market unavailable");
   return response.json();
 }
+
+export function subscribeReference<T>(
+  subscription: {
+    type: "candle" | "activeAssetCtx";
+    coin: string;
+    interval?: string;
+  },
+  onData: (data: T) => void,
+  onDisconnect: () => void,
+) {
+  let socket: WebSocket;
+  let retry: ReturnType<typeof setTimeout>;
+  let stopped = false;
+  let delay = 1000;
+  let lastMessage = 0;
+
+  function connect() {
+    if (stopped) return;
+    socket = new WebSocket("wss://api.hyperliquid.xyz/ws");
+    lastMessage = Date.now();
+    socket.onopen = () =>
+      socket.send(JSON.stringify({ method: "subscribe", subscription }));
+    socket.onmessage = (event) => {
+      try {
+        const { channel, data } = JSON.parse(event.data);
+        if (channel !== subscription.type) return;
+        lastMessage = Date.now();
+        delay = 1000;
+        onData(data);
+      } catch {}
+    };
+    socket.onerror = () => socket.close();
+    socket.onclose = () => {
+      if (stopped) return;
+      onDisconnect();
+      retry = setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 15000);
+    };
+  }
+
+  connect();
+  const watchdog = setInterval(() => {
+    if (
+      socket.readyState < WebSocket.CLOSING &&
+      Date.now() - lastMessage > 35000
+    )
+      socket.close();
+  }, 5000);
+  return () => {
+    stopped = true;
+    clearInterval(watchdog);
+    clearTimeout(retry);
+    socket.onmessage = null;
+    socket.close();
+  };
+}

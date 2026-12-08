@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, ListFilter } from "lucide-react";
+import { PriceTick } from "./price-tick";
 import { referenceInfo, referenceSymbol } from "@/lib/reference-market";
 import type { MarketConfig } from "@/lib/feeds";
 
@@ -308,6 +309,13 @@ export function MarketDepth({ market }: { market: MarketConfig }) {
               >
                 {rows("ask", [...asks].reverse())}
               </div>
+              {prints[0] && (
+                <div className="depth-last">
+                  <strong><PriceTick value={Number(prints[0].px)} label={price.format(Number(prints[0].px))} /></strong>
+                  <span>Last trade</span>
+                  <time dateTime={new Date(prints[0].time).toISOString()}>{clock.format(prints[0].time)} UTC</time>
+                </div>
+              )}
               <div className="depth-spread">
                 <span>Spread</span>
                 <strong>{spread === null ? "—" : price.format(spread)}</strong>

@@ -16,7 +16,7 @@ import {
 import { useMarketClock, useMarketData } from "./market-data";
 import { useCollateral } from "./use-collateral";
 import { marketPath } from "@/lib/market-path";
-import { MetricMini } from "./metric-mini";
+import { TerminalPosition } from "./terminal-position";
 import React, {
   useCallback,
   useEffect,
@@ -32,11 +32,13 @@ import {
   Loader2,
   X,
   Bot,
-  Target,
+  ShieldCheck,
+  TrendingUp,
+  ShieldAlert,
 } from "lucide-react";
 import { CustomWalletConnect } from "@/components/custom-wallet";
 import { Button } from "@/components/button";
-import { type MarketConfig } from "@/lib/feeds";
+import { FEEDS, type MarketConfig } from "@/lib/feeds";
 import {
   closeBrutePosition,
   depositBrute,
@@ -44,16 +46,22 @@ import {
   openBrutePosition,
   pdas,
   getProgram,
+  getPythPriceFeedAccount,
 } from "@/lib/brute-client";
 import { formatBrute, formatUsd, MICRO, truncateAddress } from "@/lib/utils";
 
 import { triggerMessage, type TriggerIntent } from "@/lib/trigger-intent";
 import { useBruteWallet } from "./wallet-context";
+import { PriceTick } from "./price-tick";
 import { TerminalHistory } from "./terminal-history";
 import { useReferenceStats } from "./reference-stats";
 import { referenceSymbol } from "@/lib/reference-market";
 import { MarketSwitcher } from "./market-switcher";
-import { usableSettlementQuote } from "@/lib/market-snapshot";
+import {
+  oracleQuote,
+  usableSettlementQuote,
+  type OracleQuote,
+} from "@/lib/market-snapshot";
 import { MarketDepth } from "./market-depth";
 import { TradingChart } from "@/components/chart";
 
@@ -152,7 +160,29 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
   const chain = interest[selected.key];
   const rules = chain && now * 1000 - chain.checkedAt < 60000 ? chain : null;
   const maxLeverage = rules?.maxLeverage ?? 1;
-  const settlement = rules?.oracle;
+  const [pushedQuote, setPushedQuote] = useState<OracleQuote | null>(null);
+  useEffect(() => {
+    let active = true;
+    const id = connection.onAccountChange(
+      getPythPriceFeedAccount(selected.feedKey),
+      (account) => {
+        if (active)
+          setPushedQuote(oracleQuote(account, FEEDS[selected.feedKey]));
+      },
+      "confirmed",
+    );
+    return () => {
+      active = false;
+      void connection.removeAccountChangeListener(id).catch(() => {});
+    };
+  }, [connection, selected.feedKey]);
+  const snapshotQuote = rules?.oracle;
+  const settlement =
+    rules &&
+    pushedQuote &&
+    pushedQuote.publishTime > (snapshotQuote?.publishTime ?? 0)
+      ? pushedQuote
+      : snapshotQuote;
   const canSettle = usableSettlementQuote(settlement, now);
   const selectedPriceReady = usableSettlementQuote(quote, now);
   const margin = Number(collateral);
@@ -388,7 +418,11 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
         body: JSON.stringify({ marketKey: selected.key }),
       });
       const payload = await response.json();
-      if (!response.ok || !payload.signal || !["opencode", "anthropic", "fallback"].includes(payload.source))
+      if (
+        !response.ok ||
+        !payload.signal ||
+        !["opencode", "anthropic", "fallback"].includes(payload.source)
+      )
         throw new Error(payload.error || "Signal unavailable.");
       if (request === signalRequest.current) setAgentSignal(payload);
     } catch (error: any) {
@@ -402,6 +436,25 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
       if (request === signalRequest.current) setAgentLoading(false);
     }
   }, [selected.key]);
+
+  const marketTriggers = triggerOrders.filter(
+    (order) => order.marketKey === selected.key,
+  );
+  const triggerBlock = !wallet
+    ? "Connect a wallet to manage trigger orders."
+    : ordersUnavailable
+      ? "Trigger orders are unavailable."
+      : !activePosition && loadingPosition
+        ? "Loading position…"
+        : positionUnavailable
+          ? "Position account unavailable."
+          : !activePosition
+            ? "Open a position in " + selected.symbol + " to add a trigger."
+            : !signMessage
+              ? "This wallet cannot sign trigger orders."
+              : !canCreateTriggers
+                ? "Auto close is unavailable on this deployment."
+                : null;
 
   return (
     <main className="terminal-shell" data-mobile-panel={mobilePanel}>
@@ -575,7 +628,10 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
             <div>
               <dt>Ref. mark / 24h</dt>
               <dd>
-                {stats ? formatUsd(stats.mark) : "—"}{" "}
+                <PriceTick
+                  value={stats?.mark ?? null}
+                  label={stats ? formatUsd(stats.mark) : "—"}
+                />{" "}
                 {stats && (
                   <small className={stats.change >= 0 ? "up" : "down"}>
                     {stats.change >= 0 ? "↗" : "↘"}{" "}
@@ -661,234 +717,186 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
               />
             )}
             {panel === "position" && (
-              <div className="rounded-xl border border-border bg-muted/30 p-5">
-                <h3 className="text-sm font-semibold mb-3 tracking-tight">
-                  Active {selected.symbol} Position
-                </h3>
+              <div className="activity-body">
                 {wallet && positionUnavailable ? (
-                  <p className="position-empty">
+                  <p className="activity-empty">
                     Position account unavailable.{" "}
-                    <button onClick={refreshActivePosition}>Retry</button>
+                    <button
+                      className="activity-link"
+                      onClick={refreshActivePosition}
+                    >
+                      Retry
+                    </button>
                   </p>
                 ) : wallet ? (
-                  <PositionWidget
+                  <TerminalPosition
                     market={selected}
-                    currentPrice={canSettle ? settlement.price : 0}
+                    mark={canSettle ? settlement.price : null}
                     onClose={handleQuickClose}
-                    isBusy={isBusy}
-                    pos={activePosition}
+                    onTriggers={() => setPanel("triggers")}
+                    busy={isBusy}
+                    position={activePosition}
                     loading={loadingPosition}
-                    marketOpen={canSettle}
                   />
                 ) : (
-                  <p className="position-empty">
-                    <Layers size={19} />
-                    Connect a wallet to see your position.
+                  <p className="activity-empty">
+                    <Layers size={18} /> Connect a wallet to see your position.
                   </p>
                 )}
               </div>
             )}
             {panel === "triggers" && (
-              <div className="rounded-xl border border-border bg-muted/30 p-5">
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-                      <Target className="h-4 w-4 text-primary" />
-                      TP / SL Automation
-                    </h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {wallet && !canCreateTriggers
-                        ? "Auto close is unavailable on this deployment."
-                        : "Set a trigger for an open position and authorize it with your wallet."}
-                    </p>
-                  </div>
-                  <span className="rounded-md border border-primary/20 bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">
-                    Devnet keeper
-                  </span>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-lg border border-border/60 bg-background/40 p-3">
-                    <label
-                      className="text-[11px] font-semibold text-muted-foreground"
-                      htmlFor="take-profit-price"
+              <section className="activity-body" aria-label="Trigger orders">
+                <header className="activity-heading">
+                  <h3>Take profit &amp; stop loss</h3>
+                  <span className="activity-context">{selected.symbol}</span>
+                </header>
+                <p className="activity-note">
+                  {triggerBlock ??
+                    "The devnet keeper monitors your signed trigger prices."}
+                </p>
+                <div className="trigger-editors">
+                  {(
+                    [
+                      [
+                        "TAKE_PROFIT",
+                        "Take profit",
+                        takeProfitPrice,
+                        setTakeProfitPrice,
+                        TrendingUp,
+                      ],
+                      [
+                        "STOP_LOSS",
+                        "Stop loss",
+                        stopLossPrice,
+                        setStopLossPrice,
+                        ShieldAlert,
+                      ],
+                    ] as const
+                  ).map(([type, label, value, setValue, Icon]) => (
+                    <form
+                      key={type}
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        if (triggerBlock || isBusy || !validAmount(value))
+                          return;
+                        runAction(async () => {
+                          const id = await createTriggerOrder(
+                            type,
+                            Number(value),
+                          );
+                          setValue("");
+                          return id;
+                        }, label + " order created");
+                      }}
                     >
-                      Take profit
-                    </label>
-                    <div className="mt-2 flex gap-2">
-                      <input
-                        id="take-profit-price"
-                        inputMode="decimal"
-                        placeholder={
-                          selectedPrice
-                            ? formatUsd(
-                                selectedPrice * (side === "long" ? 1.03 : 0.97),
-                              )
-                            : "Trigger price"
-                        }
-                        value={takeProfitPrice}
-                        onChange={(event) =>
-                          setTakeProfitPrice(event.target.value)
-                        }
-                        className="min-h-10 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      />
-                      <Button
-                        className="h-10 px-3 text-xs"
-                        disabled={
-                          !wallet ||
-                          !activePosition ||
-                          !canCreateTriggers ||
-                          !signMessage ||
-                          ordersUnavailable ||
-                          isBusy
-                        }
-                        onClick={() =>
-                          runAction(async () => {
-                            const id = await createTriggerOrder(
-                              "TAKE_PROFIT",
-                              Number(takeProfitPrice),
-                            );
-                            setTakeProfitPrice("");
-                            return id;
-                          }, "Take Profit Order Created")
-                        }
-                      >
-                        Add
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg border border-border/60 bg-background/40 p-3">
-                    <label
-                      className="text-[11px] font-semibold text-muted-foreground"
-                      htmlFor="stop-loss-price"
-                    >
-                      Stop loss
-                    </label>
-                    <div className="mt-2 flex gap-2">
-                      <input
-                        id="stop-loss-price"
-                        inputMode="decimal"
-                        placeholder={
-                          selectedPrice
-                            ? formatUsd(
-                                selectedPrice * (side === "long" ? 0.97 : 1.03),
-                              )
-                            : "Trigger price"
-                        }
-                        value={stopLossPrice}
-                        onChange={(event) =>
-                          setStopLossPrice(event.target.value)
-                        }
-                        className="min-h-10 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      />
-                      <Button
-                        className="h-10 px-3 text-xs"
-                        disabled={
-                          !wallet ||
-                          !activePosition ||
-                          !canCreateTriggers ||
-                          !signMessage ||
-                          ordersUnavailable ||
-                          isBusy
-                        }
-                        onClick={() =>
-                          runAction(async () => {
-                            const id = await createTriggerOrder(
-                              "STOP_LOSS",
-                              Number(stopLossPrice),
-                            );
-                            setStopLossPrice("");
-                            return id;
-                          }, "Stop Loss Order Created")
-                        }
-                        variant="secondary"
-                      >
-                        Add
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-2">
-                  {triggerOrders.filter(
-                    (order) => order.marketKey === selected.key,
-                  ).length ? (
-                    triggerOrders
-                      .filter((order) => order.marketKey === selected.key)
-                      .map((order) => (
-                        <div
-                          key={order.id}
-                          className="flex items-center justify-between gap-3 rounded-md border border-border/50 bg-background/35 px-3 py-2 font-mono text-[11px]"
+                      <label htmlFor={type}>
+                        <Icon
+                          size={16}
+                          data-tone={
+                            type === "TAKE_PROFIT" ? "positive" : "negative"
+                          }
+                        />
+                        {label}
+                      </label>
+                      <div className="trigger-input">
+                        <span aria-hidden="true">$</span>
+                        <input
+                          id={type}
+                          inputMode="decimal"
+                          placeholder="Trigger price"
+                          value={value}
+                          disabled={Boolean(triggerBlock)}
+                          onChange={(event) => setValue(event.target.value)}
+                        />
+                        <button
+                          className="activity-action"
+                          aria-label={"Add " + label.toLowerCase()}
+                          disabled={
+                            Boolean(triggerBlock) ||
+                            isBusy ||
+                            !validAmount(value)
+                          }
                         >
-                          <div>
-                            <span className={"text-neutral-700"}>
-                              {order.type === "TAKE_PROFIT" ? "TP" : "SL"}
-                            </span>
-                            <span className="ml-2 text-muted-foreground">
-                              {order.side}
-                            </span>
-                          </div>
-                          <span className="font-bold text-foreground">
-                            {formatUsd(Number(order.triggerPrice))}
-                          </span>
-                          <button
-                            disabled={isBusy || !wallet}
-                            onClick={() =>
-                              runAction(async () => {
-                                return submitTrigger({
+                          Add
+                        </button>
+                      </div>
+                    </form>
+                  ))}
+                </div>
+                <h4 className="orders-heading">Active orders</h4>
+                {marketTriggers.length ? (
+                  <ul className="trigger-list">
+                    {marketTriggers.map((order) => (
+                      <li key={order.id}>
+                        <ShieldCheck
+                          size={16}
+                          data-tone={
+                            order.type === "TAKE_PROFIT"
+                              ? "positive"
+                              : "negative"
+                          }
+                        />
+                        <div>
+                          <strong>
+                            {order.type === "TAKE_PROFIT"
+                              ? "Take profit"
+                              : "Stop loss"}
+                          </strong>
+                          <small>
+                            {order.side.toLowerCase()} · {selected.symbol}
+                          </small>
+                        </div>
+                        <b>{formatUsd(Number(order.triggerPrice))}</b>
+                        <button
+                          className="activity-action"
+                          disabled={isBusy || !wallet || !signMessage}
+                          onClick={() =>
+                            runAction(
+                              () =>
+                                submitTrigger({
                                   action: "cancel",
                                   owner: wallet!.publicKey.toBase58(),
                                   id: order.id,
                                   timestamp: Date.now(),
-                                });
-                              }, "Trigger cancelled")
-                            }
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ))
-                  ) : (
-                    <p className="rounded-md border border-dashed border-border/60 bg-background/25 px-3 py-3 text-center text-xs text-muted-foreground">
-                      {!wallet
-                        ? "Connect a wallet to view trigger orders."
-                        : ordersUnavailable
-                          ? "Trigger order history is unavailable."
-                          : "No active triggers for " + selected.symbol + "."}
-                    </p>
-                  )}
-                </div>
-              </div>
+                                }),
+                              "Trigger cancelled",
+                            )
+                          }
+                        >
+                          Cancel
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="activity-note">
+                    {!wallet
+                      ? "Connect a wallet to view orders."
+                      : ordersUnavailable
+                        ? "Order list unavailable."
+                        : "No active orders for " + selected.symbol + "."}
+                  </p>
+                )}
+              </section>
             )}
             {panel === "signal" && (
-              <div className="rounded-xl border border-border bg-muted/30 p-5">
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <Bot className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold tracking-tight">
-                        Market signal
-                      </h4>
-                      <p className="mt-0.5 text-[10px] text-muted-foreground">
-                        Devnet analysis from live oracle and recent candles
-                      </p>
-                    </div>
-                  </div>
+              <div className="activity-body">
+                <div className="activity-heading">
+                  <h3>
+                    <Bot size={19} /> Market signal
+                  </h3>
                   <button
                     onClick={refreshAgentSignal}
                     disabled={agentLoading}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-3 text-[11px] font-semibold text-primary hover:bg-primary/20 disabled:opacity-50"
+                    className="activity-action"
                   >
                     {agentLoading && (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 size={14} className="animate-spin" />
                     )}
-                    Analyze
+                    {agentLoading ? "Analyzing…" : "Analyze"}
                   </button>
                 </div>
-
                 {agentSignal?.signal ? (
                   <AgentSignalCard
                     signal={agentSignal.signal}
@@ -899,10 +907,10 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                     source={agentSignal.source}
                   />
                 ) : (
-                  <div className="rounded-md border border-border/60 bg-background/40 p-4 text-center text-xs text-muted-foreground">
-                    Click analyze to ask the agent for a devnet trading read on{" "}
-                    {selected.symbol}.
-                  </div>
+                  <p className="activity-note">
+                    Analyze {selected.symbol} using the latest oracle price and
+                    candles.
+                  </p>
                 )}
               </div>
             )}
@@ -1067,7 +1075,18 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                 </button>
                 <div className="ticket-settlement">
                   <span>Pyth settlement</span>
-                  <strong>{canSettle ? formatUsd(settlement.price) : rules ? "Awaiting oracle" : "Checking devnet"}</strong>
+                  <strong>
+                    <PriceTick
+                      value={canSettle ? settlement.price : null}
+                      label={
+                        canSettle
+                          ? formatUsd(settlement.price)
+                          : rules
+                            ? "Awaiting oracle"
+                            : "Checking devnet"
+                      }
+                    />
+                  </strong>
                 </div>
                 <details className="ticket-details">
                   <summary>
@@ -1219,7 +1238,11 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                   </Button>
                 </div>
 
-                <FaucetButton address={wallet?.publicKey.toBase58()} busy={isBusy} runAction={runAction} />
+                <FaucetButton
+                  address={wallet?.publicKey.toBase58()}
+                  busy={isBusy}
+                  runAction={runAction}
+                />
                 {!wallet && <CustomWalletConnect className="mt-3" />}
               </div>
             )}
@@ -1268,239 +1291,65 @@ function AgentSignalCard({
   source: string;
 }) {
   const bias = String(signal.bias ?? "WAIT").toUpperCase();
-  const confidence = signal.confidence == null ? null : Math.max(0, Math.min(100, Number(signal.confidence)));
+  const confidence =
+    signal.confidence == null
+      ? null
+      : Math.max(0, Math.min(100, Number(signal.confidence)));
   const entry = Number(signal.entry ?? 0);
   const invalidation = Number(signal.invalidation || 0);
   const takeProfit = Number(signal.takeProfit || 0);
-  const levels = [invalidation, entry, takeProfit].filter(
-    (value) => Number.isFinite(value) && value > 0,
-  );
-  const low = levels.length ? Math.min(...levels) : 0;
-  const high = levels.length ? Math.max(...levels) : 0;
-  const scale = (value: number) => {
-    if (!value || high === low) return 50;
-    return Math.max(4, Math.min(96, ((value - low) / (high - low)) * 100));
-  };
-  return (
-    <div className="space-y-3">
-      <div className="relative overflow-hidden rounded-lg border border-neutral-500/30 bg-neutral-500/10 p-4">
-        <div className="relative z-10 flex items-center justify-between gap-4">
-          <div>
-            <p className="text-[10px] uppercase text-muted-foreground">
-              {market.symbol} signal
-            </p>
-            <div className="mt-1 flex items-end gap-2">
-              <span className="text-2xl font-black text-foreground">
-                {bias}
-              </span>
-              <span className="pb-1 font-mono text-xs text-muted-foreground">
-                {source === "anthropic" ? "Claude" : source === "opencode" ? "OpenCode AI" : confidence == null ? "Waiting for data" : "Momentum rules"}
-              </span>
-            </div>
-          </div>
-          <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-border/70 bg-background/65">
-            <div
-              className="absolute inset-1 rounded-full bg-neutral-500/20"
-              style={{ clipPath: `inset(${100 - (confidence ?? 0)}% 0 0 0)` }}
-            />
-            <div className="relative text-center">
-              <p className="font-mono text-lg font-black">{confidence ?? "—"}</p>
-              <p className="text-[9px] text-muted-foreground">CONF</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-lg border border-border/60 bg-background/40 p-3">
-        <div className="relative h-12">
-          <div className="absolute left-0 right-0 top-1/2 h-px bg-border" />
-          {invalidation > 0 && (
-            <LevelMarker
-              label="Invalid"
-              value={invalidation}
-              left={scale(invalidation)}
-            />
-          )}
-          {entry > 0 && (
-            <LevelMarker label="Entry" value={entry} left={scale(entry)} />
-          )}
-          {takeProfit > 0 && (
-            <LevelMarker
-              label="Target"
-              value={takeProfit}
-              left={scale(takeProfit)}
-            />
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2 font-mono text-[10px]">
-        <MetricMini
-          label="Oracle conf"
-          value={confidenceBps == null ? "—" : `${confidenceBps.toFixed(2)} bps`}
-        />
-        <MetricMini label="Status" value={statusLabel} />
-        <MetricMini label="Mark" value={price ? formatUsd(price) : "---"} />
-      </div>
-
-      <div className="grid gap-2">
-        <div className="rounded-md border border-border/60 bg-background/40 p-3">
-          <p className="mb-1 text-[10px] uppercase text-muted-foreground">
-            Signal rationale
-          </p>
-          <p className="text-[11px] leading-relaxed text-foreground/85">
-            {signal.rationale}
-          </p>
-        </div>
-        <div className="rounded-md border border-neutral-500/20 bg-neutral-500/10 p-3">
-          <p className="mb-1 text-[10px] uppercase text-neutral-800/80">
-            Risk note
-          </p>
-          <p className="text-[11px] leading-relaxed text-neutral-800/90">
-            {signal.riskNote ??
-              "Review the data before signing a devnet trade."}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function LevelMarker({
-  label,
-  value,
-  left,
-}: {
-  label: string;
-  value: number;
-  left: number;
-}) {
-  return (
-    <div
-      className="absolute top-0 -translate-x-1/2"
-      style={{ left: `${left}%` }}
-    >
-      <span className="mx-auto block h-3 w-3 rounded-full bg-neutral-300 shadow" />
-      <span className="mt-1 block whitespace-nowrap text-center font-mono text-[9px] text-foreground">
-        {label}
-      </span>
-      <span className="block whitespace-nowrap text-center font-mono text-[9px] text-muted-foreground">
-        {formatUsd(value)}
-      </span>
-    </div>
-  );
-}
-
-function PositionWidget({
-  market,
-  currentPrice,
-  onClose,
-  isBusy,
-  pos,
-  loading,
-  marketOpen,
-}: {
-  market: MarketConfig;
-  currentPrice: number;
-  onClose: () => void;
-  isBusy: boolean;
-  pos: any;
-  loading: boolean;
-  marketOpen: boolean;
-}) {
-  const pnlStats = useMemo(() => {
-    if (!pos || !currentPrice) return { pnl: 0, pnlPercent: 0 };
-    const size = Number(pos.sizeUsd) / MICRO;
-    const collateral = Number(pos.collateralUsd) / MICRO;
-    const entry = Number(pos.entryPriceMicroUsd) / MICRO;
-    const side = pos.side === 0 ? "long" : "short";
-
-    const change = currentPrice - entry;
-    const pnlRaw = (change / entry) * size;
-    const pnl = side === "long" ? pnlRaw : -pnlRaw;
-    const pnlPercent = (pnl / collateral) * 100;
-
-    return { pnl, pnlPercent };
-  }, [pos, currentPrice]);
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center py-4">
-        <Loader2 className="h-5 w-5 text-primary animate-spin" />
-      </div>
-    );
-  }
-
-  if (!pos) {
-    return (
-      <div className="text-center py-6 text-xs text-muted-foreground font-mono">
-        No active positions open for {market.symbol}.
-      </div>
-    );
-  }
-
-  const sideLabel = pos.side === 0 ? "Long" : "Short";
-  const size = Number(pos.sizeUsd) / MICRO;
-  const entry = Number(pos.entryPriceMicroUsd) / MICRO;
-  const collateral = Number(pos.collateralUsd) / MICRO;
+  const provider =
+    source === "anthropic"
+      ? "Claude"
+      : source === "opencode"
+        ? "OpenCode AI"
+        : confidence == null
+          ? "Waiting for data"
+          : "Momentum rules";
 
   return (
-    <div className="flex flex-col gap-3 font-mono text-xs">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 border-b border-border/30 pb-3">
-        <div>
-          <span className="text-[10px] text-muted-foreground font-sans block">
-            Position
-          </span>
-          <span className="font-bold text-neutral-700">
-            {sideLabel} {market.symbol}
-          </span>
-        </div>
-        <div>
-          <span className="text-[10px] text-muted-foreground font-sans block">
-            Size
-          </span>
-          <span className="text-foreground font-bold">{formatUsd(size)}</span>
-        </div>
-        <div>
-          <span className="text-[10px] text-muted-foreground font-sans block">
-            Margin (Collateral)
-          </span>
-          <span className="text-foreground">{formatUsd(collateral)}</span>
-        </div>
-        <div>
-          <span className="text-[10px] text-muted-foreground font-sans block">
-            Entry Price
-          </span>
-          <span className="text-muted-foreground">{formatUsd(entry)}</span>
-        </div>
+    <div className="signal-analysis">
+      <div className="signal-verdict">
+        <strong data-tone={bias.toLowerCase()}>{bias}</strong>
+        <span>
+          {market.symbol} · {provider}
+        </span>
+        {confidence !== null && <b>{confidence}% confidence</b>}
       </div>
-
-      <div className="flex justify-between items-center mt-1">
-        <div className="flex items-center gap-4">
-          <div>
-            <span className="text-[10px] text-muted-foreground font-sans block">
-              Unrealized P&L
-            </span>
-            <span className="font-bold text-sm text-neutral-700">
-              {currentPrice > 0
-                ? (pnlStats.pnl >= 0 ? "+" : "") +
-                  formatUsd(pnlStats.pnl) +
-                  " (" +
-                  pnlStats.pnlPercent.toFixed(2) +
-                  "%)"
-                : "Price unavailable"}
-            </span>
-          </div>
+      <p>{signal.rationale}</p>
+      <dl className="position-facts signal-facts">
+        <div>
+          <dt>Invalidation</dt>
+          <dd>{invalidation > 0 ? formatUsd(invalidation) : "—"}</dd>
         </div>
-
-        <button
-          disabled={isBusy || !marketOpen}
-          onClick={onClose}
-          className="inline-flex h-8 items-center justify-center rounded bg-neutral-500/10 border border-neutral-500/25 px-4 text-xs font-semibold text-neutral-700 hover:bg-neutral-500 hover:text-white transition-all disabled:opacity-50"
-        >
-          {marketOpen ? "Close position" : "Awaiting settlement oracle"}
-        </button>
-      </div>
+        <div>
+          <dt>Entry</dt>
+          <dd>{entry > 0 ? formatUsd(entry) : "—"}</dd>
+        </div>
+        <div>
+          <dt>Target</dt>
+          <dd>{takeProfit > 0 ? formatUsd(takeProfit) : "—"}</dd>
+        </div>
+        <div>
+          <dt>Oracle mark</dt>
+          <dd>{price ? formatUsd(price) : "—"}</dd>
+        </div>
+        <div>
+          <dt>Oracle confidence</dt>
+          <dd>
+            {confidenceBps == null ? "—" : confidenceBps.toFixed(2) + " bps"}
+          </dd>
+        </div>
+        <div>
+          <dt>Market status</dt>
+          <dd>{statusLabel}</dd>
+        </div>
+      </dl>
+      {signal.riskNote && (
+        <p className="signal-risk">
+          <strong>Risk</strong> {signal.riskNote}
+        </p>
+      )}
     </div>
   );
 }

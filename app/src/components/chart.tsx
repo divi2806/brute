@@ -2,8 +2,10 @@
 
 import React, { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import { createChart, ColorType, IChartApi, ISeriesApi, CandlestickSeries, HistogramSeries, LineSeries, createSeriesMarkers } from "lightweight-charts";
-import { loadMarketHistory, type History } from "@/lib/market-history";
+import { cleanBars, loadMarketHistory, referenceBar, referenceInterval, type ReferenceBar, type History } from "@/lib/market-history";
 import { MARKETS, type Candle } from "@/lib/feeds";
+import { referenceSymbol, subscribeReference } from "@/lib/reference-market";
+import { PriceTick } from "./price-tick";
 import { formatUsd } from "@/lib/utils";
 import { 
   ChevronUp, 
@@ -126,11 +128,9 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
   const currentPrice = source === "Pyth Benchmarks" ? oraclePrice : 0;
   const currentPriceTime = source === "Pyth Benchmarks" ? oracleTime : 0;
   const [hoveredCandle, setHoveredCandle] = useState<Candle | null>(null);
-  const [lastTick, setLastTick] = useState<{
-    direction: "up" | "down" | "flat";
-    price: number;
-    publishTime: number;
-  } | null>(null);
+  const [streamBar, setStreamBar] = useState<{ interval: string; bar: Candle } | null>(null);
+  const [streaming, setStreaming] = useState(false);
+  const interval = referenceInterval(resolution);
 
   // Indicators toggle
   const [activeIndicators, setActiveIndicators] = useState<string[]>([]);
@@ -164,22 +164,30 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
   const [historyState, setHistoryState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [historyDelayed, setHistoryDelayed] = useState(false);
   const [historyAttempt, setHistoryAttempt] = useState(0);
-  const previousLivePriceRef = useRef(0);
-
   useEffect(() => {
-    if (!currentPrice || !currentPriceTime) return;
-
-    const previousPrice = previousLivePriceRef.current;
-    const direction =
-      previousPrice === 0 || currentPrice === previousPrice
-        ? "flat"
-        : currentPrice > previousPrice
-          ? "up"
-          : "down";
-
-    previousLivePriceRef.current = currentPrice;
-    setLastTick({ direction, price: currentPrice, publishTime: currentPriceTime });
-  }, [currentPrice, currentPriceTime]);
+    setStreamBar(null);
+    setStreaming(false);
+    const market = MARKETS.find(item => item.key === marketKey);
+    if (source !== "Hyperliquid perp" || !market) return;
+    const coin = referenceSymbol(market);
+    let latest: Candle | null = null;
+    return subscribeReference<ReferenceBar>({ type: "candle", coin, interval }, row => {
+      if (row.s !== coin || row.i !== interval) return;
+      const [bar] = cleanBars([referenceBar(row)], false);
+      if (!bar || bar.time > Date.now() / 1000 || bar.time + resolution * 60 < Date.now() / 1000 - 5 || (latest && (bar.time < latest.time || (bar.time === latest.time && Number(bar.volume) < Number(latest.volume))))) return;
+      if (latest && bar.time > latest.time) {
+        const closed = latest;
+        setHistoricalData(previous => {
+          const last = previous.at(-1);
+          if (!last || last.time > closed.time) return previous;
+          return candlesWithRsi([...previous.filter(item => item.time < closed.time), closed].slice(-800));
+        });
+      }
+      latest = bar;
+      setStreamBar({ interval, bar });
+      setStreaming(true);
+    }, () => setStreaming(false));
+  }, [marketKey, interval, source, resolution]);
 
   // 1. Load real historical OHLC from Pyth Benchmarks.
   useEffect(() => {
@@ -233,6 +241,10 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
   const liveLatestCandle = useMemo(() => {
     if (historicalData.length === 0) return null;
     const lastHistCandle = historicalData[historicalData.length - 1];
+    if (source === "Hyperliquid perp" && streamBar?.interval === interval) {
+      const bar = streamBar.bar;
+      if (bar.time > lastHistCandle.time || (bar.time === lastHistCandle.time && Number(bar.volume) >= Number(lastHistCandle.volume))) return bar;
+    }
     const close = currentPrice || lastHistCandle.close;
     const high = Math.max(lastHistCandle.high, close);
     const low = Math.min(lastHistCandle.low, close);
@@ -243,7 +255,7 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
       low,
       close,
     };
-  }, [historicalData, currentPrice, currentPriceTime]);
+  }, [historicalData, currentPrice, streamBar, interval, source]);
 
   const activeCandle = hoveredCandle || liveLatestCandle;
 
@@ -741,16 +753,9 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
       return;
     }
 
-    const lastHistCandle = historicalData[historicalData.length - 1];
-
-    // Safely skip update if data scale is shifting (prevents "raw time must be greater than previous time" crash)
-    if (latestLoadedTimeRef.current !== lastHistCandle.time) {
-      return;
-    }
-
-    const close = currentPrice || lastHistCandle.close;
-    const high = Math.max(lastHistCandle.high, close);
-    const low = Math.min(lastHistCandle.low, close);
+    if (!liveLatestCandle || latestLoadedTimeRef.current > liveLatestCandle.time) return;
+    const lastHistCandle = liveLatestCandle;
+    const { close, high, low } = lastHistCandle;
 
     candleSeriesRef.current.update({
       time: lastHistCandle.time as any,
@@ -768,51 +773,25 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
       color: close >= lastHistCandle.open ? "rgba(145, 145, 145, 0.25)" : "rgba(104, 104, 104, 0.25)",
     });
 
-    if (activeIndicators.includes("SMA") && smaSeriesRef.current && historicalData.length >= 9) {
-      let sum = 0;
-      for (let j = 1; j < 9; j++) {
-        sum += historicalData[historicalData.length - 1 - j].close;
+    if (activeIndicators.length || toolsOpen) {
+      const bars = [...historicalData.filter(bar => bar.time < lastHistCandle.time), lastHistCandle];
+      const time = lastHistCandle.time as any;
+      const sma = activeIndicators.includes("SMA") && calculateSma(bars.slice(-9), 9).at(-1);
+      if (sma) smaSeriesRef.current?.update({ time, value: sma.value });
+      const ema = activeIndicators.includes("EMA") && calculateEma(bars, 21).at(-1);
+      if (ema) emaSeriesRef.current?.update({ time, value: ema.value });
+      if (activeIndicators.includes("BB") && bars.length >= 20) {
+        const bands = calculateBollingerBands(bars.slice(-20), 20, 2);
+        bbBasisSeriesRef.current?.update({ time, value: bands.basis[0].value });
+        bbUpperSeriesRef.current?.update({ time, value: bands.upper[0].value });
+        bbLowerSeriesRef.current?.update({ time, value: bands.lower[0].value });
       }
-      sum += close;
-      smaSeriesRef.current.update({
-        time: lastHistCandle.time as any,
-        value: sum / 9,
-      });
-    }
-
-    if (activeIndicators.includes("EMA") && emaSeriesRef.current && historicalData.length >= 21) {
-      const emaHistory = calculateEma(historicalData.slice(0, -1), 21);
-      if (emaHistory.length > 0) {
-        const prevEma = emaHistory[emaHistory.length - 1].value;
-        const multiplier = 2 / (21 + 1);
-        const liveEma = (close - prevEma) * multiplier + prevEma;
-        emaSeriesRef.current.update({
-          time: lastHistCandle.time as any,
-          value: liveEma,
-        });
+      if (toolsOpen) {
+        const rsi = candlesWithRsi(bars).at(-1)?.rsi;
+        if (rsi !== undefined) rsiSeriesRef.current?.update({ time, value: rsi });
       }
     }
-
-    if (activeIndicators.includes("BB") && bbBasisSeriesRef.current && bbUpperSeriesRef.current && bbLowerSeriesRef.current && historicalData.length >= 20) {
-      let sum = 0;
-      for (let j = 1; j < 20; j++) {
-        sum += historicalData[historicalData.length - 1 - j].close;
-      }
-      sum += close;
-      const sma = sum / 20;
-
-      let varianceSum = 0;
-      for (let j = 1; j < 20; j++) {
-        varianceSum += Math.pow(historicalData[historicalData.length - 1 - j].close - sma, 2);
-      }
-      varianceSum += Math.pow(close - sma, 2);
-      const stdDev = Math.sqrt(varianceSum / 20);
-
-      bbBasisSeriesRef.current.update({ time: lastHistCandle.time as any, value: sma });
-      bbUpperSeriesRef.current.update({ time: lastHistCandle.time as any, value: sma + 2 * stdDev });
-      bbLowerSeriesRef.current.update({ time: lastHistCandle.time as any, value: sma - 2 * stdDev });
-    }
-  }, [currentPrice, currentPriceTime, historicalData, activeIndicators]);
+  }, [liveLatestCandle, historicalData, activeIndicators, toolsOpen]);
 
   const priceLineRef = useRef<any>(null);
   const markersPluginRef = useRef<any>(null);
@@ -1095,21 +1074,8 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
                 <span className="text-[10px] text-muted-foreground bg-muted/60 px-1 rounded font-sans font-semibold">
                   {resolution === 60 ? "1H" : resolution === 240 ? "4H" : resolution === 1440 ? "1D" : `${resolution}m`}
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
-                    lastTick?.direction === "up"
-                      ? "bg-neutral-500/15 text-neutral-700"
-                      : lastTick?.direction === "down"
-                        ? "bg-neutral-500/15 text-neutral-700"
-                        : "bg-muted/60 text-muted-foreground"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      lastTick ? "bg-current animate-pulse" : "bg-muted-foreground"
-                    }`}
-                  />
-                  {source !== "Pyth Benchmarks" ? "Reference" : lastTick ? "Pyth tick" : "Historical"}
+                <span className="chart-connection" data-live={source === "Hyperliquid perp" ? streaming : currentPrice > 0}>
+                  {source === "Hyperliquid perp" ? streaming ? "Live" : "Snapshot" : currentPrice ? "Pyth tick" : "Historical"}
                 </span>
               </div>
               
@@ -1119,7 +1085,7 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
                     <span>O <span className={activeCandle.close >= activeCandle.open ? "text-neutral-700 font-semibold" : "text-neutral-700 font-semibold"}>{formatUsd(activeCandle.open)}</span></span>
                     <span>H <span className="text-foreground">{formatUsd(activeCandle.high)}</span></span>
                     <span>L <span className="text-foreground">{formatUsd(activeCandle.low)}</span></span>
-                    <span>C <span className={activeCandle.close >= activeCandle.open ? "text-neutral-700 font-semibold" : "text-neutral-700 font-semibold"}>{formatUsd(activeCandle.close)}</span></span>
+                    <span>C <PriceTick value={hoveredCandle ? null : activeCandle.close} label={formatUsd(activeCandle.close)} /></span>
                     {(() => {
                       const diff = activeCandle.close - activeCandle.open;
                       const pct = activeCandle.open > 0 ? (diff / activeCandle.open) * 100 : 0;

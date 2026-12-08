@@ -54,7 +54,7 @@ export function openingStatus(market: Interest | undefined, now: number) {
   return usableSettlementQuote(market.oracle, now) ? "Live" : "Awaiting oracle";
 }
 
-function oracleQuote(
+export function oracleQuote(
   account: AccountInfo<Buffer> | null,
   feed: string,
 ): OracleQuote | null {

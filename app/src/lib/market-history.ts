@@ -29,30 +29,28 @@ export function cleanBars(rows: Candle[], requireBars = true) {
   return bars;
 }
 
+export function referenceInterval(minutes: number) {
+  return minutes === 1440 ? "1d" : minutes < 60 ? minutes + "m" : minutes / 60 + "h";
+}
+
+export type ReferenceBar = { s: string; i: string; t: number; o: string; h: string; l: string; c: string; v: string };
+
+export function referenceBar(row: ReferenceBar): Candle {
+  return {
+    time: Math.floor(row.t / 1000), open: Number(row.o), high: Number(row.h),
+    low: Number(row.l), close: Number(row.c), volume: Number(row.v),
+  };
+}
+
 export async function referenceHistory(
   market: MarketConfig,
   minutes: number,
   count: number,
 ): Promise<History> {
-  const interval =
-    minutes === 1440
-      ? "1d"
-      : minutes < 60
-        ? minutes + "m"
-        : minutes / 60 + "h";
+  const interval = referenceInterval(minutes);
   const endTime = Date.now();
   const coin = referenceSymbol(market);
-  const rows = await referenceInfo<
-    {
-      s: string;
-      t: number;
-      o: string;
-      h: string;
-      l: string;
-      c: string;
-      v: string;
-    }[]
-  >(
+  const rows = await referenceInfo<ReferenceBar[]>(
     {
       type: "candleSnapshot",
       req: {
@@ -66,14 +64,7 @@ export async function referenceHistory(
   );
   const candles = rows
     .filter((row) => row.s === coin)
-    .map((row) => ({
-      time: Math.floor(row.t / 1000),
-      open: Number(row.o),
-      high: Number(row.h),
-      low: Number(row.l),
-      close: Number(row.c),
-      volume: Number(row.v),
-    }))
+    .map(referenceBar)
     .filter((bar) => Object.values(bar).every(Number.isFinite) && bar.low > 0)
     .sort((a, b) => a.time - b.time)
     .slice(-count);
