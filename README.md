@@ -2,7 +2,17 @@
 
 Brute is a perpetuals exchange on Solana devnet. One wallet and one balance of test BRUTE let you trade SOL, BTC, ETH, gold, silver, EUR/USD, Apple and Tesla. A trader can go long or short without holding the underlying asset. The Solana program holds collateral, records the entry price and settles the difference when the position closes.
 
-[Open the terminal](https://brute.up.railway.app/trade/sol-usd) · [Get test BRUTE](https://brute.up.railway.app/settings#faucet) · [Check service health](https://brute.up.railway.app/api/ready)
+**Live on devnet** · [https://brute.up.railway.app](https://brute.up.railway.app)
+
+| Deployment | Details |
+| --- | --- |
+| Program ID | [`DS5WZYJHzes3oa19eX6hiZU15d782AhZKRVkuUkXfu3Y`](https://explorer.solana.com/address/DS5WZYJHzes3oa19eX6hiZU15d782AhZKRVkuUkXfu3Y?cluster=devnet) |
+| Protocol account | [`64bNDZsp173DD5MpXtg7CSJK1fekZyF4EfTdPPEWCC8R`](https://explorer.solana.com/address/64bNDZsp173DD5MpXtg7CSJK1fekZyF4EfTdPPEWCC8R?cluster=devnet) |
+| BRUTE collateral mint | [`CSQrXHzLnVQMhrskW21Qepsz7jdxTkoo4qDkm2qNgHpc`](https://explorer.solana.com/address/CSQrXHzLnVQMhrskW21Qepsz7jdxTkoo4qDkm2qNgHpc?cluster=devnet) |
+| API readiness | [https://brute.up.railway.app/api/ready](https://brute.up.railway.app/api/ready) |
+| Network | Solana devnet |
+
+[Open the terminal](https://brute.up.railway.app/trade/sol-usd) · [Get test BRUTE](https://brute.up.railway.app/settings#faucet)
 
 ![Brute’s SOL/USD terminal with the reference chart, order book and devnet order ticket](docs/images/trading-terminal.webp)
 
@@ -161,4 +171,4 @@ It checks the terminal, readiness, candles, indexed trades and orders. The [rele
 | [app/src/app/api](app/src/app/api) | Candles, history, faucet, signals, trigger orders and health checks |
 | [app/scripts](app/scripts) and [app/prisma](app/prisma) | Indexer, keeper, liquidator, database schema and migrations |
 
-The public deployment uses test collateral. The program has not undergone a mainnet security audit. [Deployed program](https://explorer.solana.com/address/DS5WZYJHzes3oa19eX6hiZU15d782AhZKRVkuUkXfu3Y?cluster=devnet) · [BRUTE mint](https://explorer.solana.com/address/CSQrXHzLnVQMhrskW21Qepsz7jdxTkoo4qDkm2qNgHpc?cluster=devnet) · [Technical overview](docs/TECHNICAL_OVERVIEW.md)
+The public deployment uses test collateral. The program has not undergone a mainnet security audit. [Technical overview](docs/TECHNICAL_OVERVIEW.md)
