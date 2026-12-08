@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, ListFilter } from "lucide-react";
+import { SkeletonRows } from "./skeleton";
 import { PriceTick } from "./price-tick";
 import { referenceInfo, referenceSymbol } from "@/lib/reference-market";
 import type { MarketConfig } from "@/lib/feeds";
@@ -19,6 +20,7 @@ type Print = {
 type Channel = "l2Book" | "trades";
 
 export function useReferenceFeed(coin: string) {
+  const [initialSnapshot, setInitialSnapshot] = useState(true);
   const [book, setBook] = useState<Book | null>(null);
   const [prints, setPrints] = useState<Print[]>([]);
   const [status, setStatus] = useState<
@@ -90,6 +92,7 @@ export function useReferenceFeed(coin: string) {
       ]);
       pending = false;
       if (controller.signal.aborted) return;
+      setInitialSnapshot(false);
       const hasDepth = depth.status === "fulfilled" && applyBook(depth.value);
       if (trades.status === "fulfilled") applyTrades(trades.value);
       if (Date.now() - lastMessage > 9000)
@@ -155,7 +158,7 @@ export function useReferenceFeed(coin: string) {
       }
     };
   }, [coin]);
-  return { book, prints, status };
+  return { book, prints, status, initialSnapshot };
 }
 
 const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 5 });
@@ -206,7 +209,7 @@ function levels(
 export function MarketDepth({ market }: { market: MarketConfig }) {
   const coin = referenceSymbol(market);
   const [view, setView] = useState<"book" | "trades">("book");
-  const { book, prints, status } = useReferenceFeed(coin);
+  const { book, prints, status, initialSnapshot } = useReferenceFeed(coin);
   const [quoteUnits, setQuoteUnits] = useState(true);
   const [grouping, setGrouping] = useState(0);
   const [visible, setVisible] = useState("Both");
@@ -335,12 +338,10 @@ export function MarketDepth({ market }: { market: MarketConfig }) {
                 {rows("bid", bids)}
               </div>
             </>
+          ) : initialSnapshot && !book ? (
+            <SkeletonRows label="Loading order book" rows={16} />
           ) : (
-            <p className="tape-empty">
-              {status === "Connecting"
-                ? "Connecting to the order book…"
-                : "No quoted depth available."}
-            </p>
+            <p className="tape-empty">No quoted depth available.</p>
           )}
         </>
       ) : (
@@ -369,13 +370,9 @@ export function MarketDepth({ market }: { market: MarketConfig }) {
                 <time>{clock.format(print.time)}</time>
               </div>
             ))}
-            {!prints.length && (
-              <p className="tape-empty">
-                {status === "Connecting"
-                  ? "Loading trades…"
-                  : "No recent prints available."}
-              </p>
-            )}
+            {!prints.length && (initialSnapshot
+              ? <SkeletonRows label="Loading recent trades" rows={14} />
+              : <p className="tape-empty">No recent prints available.</p>)}
           </div>
         </>
       )}

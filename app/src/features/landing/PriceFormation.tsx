@@ -1,3 +1,5 @@
+import { useMarketData } from "@/components/market-data";
+import { SkeletonValue, SkeletonRows } from "@/components/skeleton";
 import { useInView } from "motion/react";
 import { useRef } from "react";
 import { useReferenceFeed } from "@/components/market-depth";
@@ -5,7 +7,7 @@ import { Heading, Ledger, Source } from "./ui";
 import { usd, utc, sources } from "./content/market";
 import { useQuotes } from "./hooks";
 function Book() {
-  const { book, status } = useReferenceFeed("SOL");
+  const { book, status, initialSnapshot } = useReferenceFeed("SOL");
   const rows = [
     ...(book?.levels[1].slice(0, 3) ?? [])
       .reverse()
@@ -27,7 +29,7 @@ function Book() {
             <span>{Number(r.sz).toLocaleString("en-US")}</span>
           </div>
         ))
-      ) : (
+      ) : initialSnapshot ? <SkeletonRows label="Loading reference depth" rows={6} /> : (
         <p className="br-wait">
           {status === "Offline"
             ? "Reference depth unavailable."
@@ -42,6 +44,7 @@ function Book() {
   );
 }
 export function PriceFormation() {
+  const { snapshotLoading } = useMarketData();
   const quote = useQuotes().SOLUSD;
   const ref = useRef<HTMLElement>(null),
     visible = useInView(ref, { margin: "200px", once: true });
@@ -64,22 +67,22 @@ export function PriceFormation() {
           {visible ? (
             <Book />
           ) : (
-            <p className="br-wait">Waiting for reference depth.</p>
+            <SkeletonRows label="Waiting for reference depth" rows={6} />
           )}
         </article>
         <article>
           <div className="br-label">Execution oracle</div>
           <h3>Pyth SOL / USD</h3>
-          <div className="br-price">{quote ? usd(quote.price) : "Pending"}</div>
+          <div className="br-price">{quote ? usd(quote.price) : snapshotLoading ? <SkeletonValue /> : "Awaiting feed"}</div>
           <Ledger
             rows={[
               [
                 "Confidence interval",
                 quote?.conf !== undefined
                   ? "± " + usd(quote.conf)
-                  : "Awaiting feed",
+                  : snapshotLoading ? <SkeletonValue /> : "Awaiting feed",
               ],
-              ["Published", quote ? utc(quote.publishTime) : "Awaiting feed"],
+              ["Published", quote ? utc(quote.publishTime) : snapshotLoading ? <SkeletonValue /> : "Awaiting feed"],
             ]}
           />
           <div className="br-caption">

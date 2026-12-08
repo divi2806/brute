@@ -1,5 +1,7 @@
 "use client";
 
+import { SkeletonValue } from "./skeleton";
+import { useMarketData } from "./market-data";
 import Link from "next/link";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -15,6 +17,7 @@ type Props = {
 };
 
 export function MarketSwitcher({ selected, interest, now }: Props) {
+  const { snapshotLoading } = useMarketData();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
@@ -138,7 +141,7 @@ export function MarketSwitcher({ selected, interest, now }: Props) {
                 </span>
                 <span className="market-quote">
                   <strong>
-                    {status === "Live" && oracle ? formatUsd(oracle.price) : "—"}
+                    {status === "Live" && oracle ? formatUsd(oracle.price) : snapshotLoading && !oracle ? <SkeletonValue /> : "—"}
                   </strong>
                   <small>{status}</small>
                 </span>

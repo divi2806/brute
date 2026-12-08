@@ -28,6 +28,7 @@ export function LandingQuotes({ children }: { children: ReactNode }) {
   );
 }
 export function useSolHistory() {
+  const [loading, setLoading] = useState(true);
   const [history, setHistory] = useState<History>({
     candles: savedBars,
     source: "Coinbase spot",
@@ -43,7 +44,9 @@ export function useSolHistory() {
           next.candles.at(-1)!.time >= savedBars.at(-1)!.time
         )
           setHistory(next);
-      } catch {}
+      } catch {} finally {
+        if (!disposed) setLoading(false);
+      }
     }
     void refresh();
     const timer = setInterval(refresh, 60000);
@@ -52,5 +55,5 @@ export function useSolHistory() {
       clearInterval(timer);
     };
   }, []);
-  return { ...history, archived: history.candles === savedBars };
+  return { ...history, loading, archived: history.candles === savedBars };
 }

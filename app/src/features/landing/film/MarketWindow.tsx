@@ -4,6 +4,7 @@ import { useId } from "react";
 import { MARKETS } from "@/lib/feeds";
 import type { History } from "@/lib/market-history";
 import { pct, usd, utc } from "../content/market";
+import { ChartSkeleton, SkeletonValue } from "@/components/skeleton";
 import { Counter } from "./Visuals";
 const figures = (n: number) => usd(n);
 const marketLinks = ["SOLUSD", "BTCUSD", "ETHUSD"].map((k) =>
@@ -12,7 +13,7 @@ const marketLinks = ["SOLUSD", "BTCUSD", "ETHUSD"].map((k) =>
 export function MarketWindow({
   history,
 }: {
-  history: History & { archived: boolean };
+  history: History & { archived: boolean; loading: boolean };
 }) {
   const id = useId().replace(/:/g, "");
   const bars = history.candles,
@@ -55,10 +56,10 @@ export function MarketWindow({
           <div className="bf-dashrow">
             <div>
               <small>
-                {history.archived ? "Archived SOL close" : "SOL candle close"}
+                {!history.loading && history.archived ? "Archived SOL close" : "SOL candle close"}
               </small>
               <div className="bf-quote">
-                <Counter value={latest.close} format={figures} />
+                {history.loading ? <SkeletonValue /> : <Counter value={latest.close} format={figures} />}
                 <sub>USD</sub>
               </div>
             </div>
@@ -72,7 +73,7 @@ export function MarketWindow({
                 ].map(([label, n]) => (
                   <div key={label}>
                     <small>{label}</small>
-                    <b>{n}</b>
+                    <b>{history.loading ? <SkeletonValue /> : n}</b>
                   </div>
                 ))}
               </div>
@@ -82,7 +83,7 @@ export function MarketWindow({
             <div>
               <strong>Price history</strong>
               <small>15 min closing prices</small>
-              <svg
+              {history.loading ? <ChartSkeleton symbol="SOL/USD" compact /> : <svg
                 viewBox="0 0 400 88"
                 preserveAspectRatio="none"
                 role="img"
@@ -102,7 +103,7 @@ export function MarketWindow({
                   strokeWidth="1.5"
                   vectorEffect="non-scaling-stroke"
                 />
-              </svg>
+              </svg>}
             </div>
             <div>
               <strong>Listed markets</strong>
@@ -124,8 +125,8 @@ export function MarketWindow({
             </div>
           </div>
           <div className="bf-datafoot">
-            <span>{history.source}</span>
-            <time>{utc(latest.time)}</time>
+            <span>{history.loading ? <SkeletonValue /> : history.source}</span>
+            <time>{history.loading ? <SkeletonValue /> : utc(latest.time)}</time>
           </div>
         </div>
       </div>

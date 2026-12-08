@@ -19,7 +19,7 @@ type Stats = {
 };
 
 export function useReferenceStats(coin: string) {
-  const [stats, setStats] = useState<Stats | null>(null);
+  const [stats, setStats] = useState<Stats | null>();
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;

@@ -5,6 +5,7 @@ import { createChart, ColorType, IChartApi, ISeriesApi, CandlestickSeries, Histo
 import { cleanBars, loadMarketHistory, referenceBar, referenceInterval, type ReferenceBar, type History } from "@/lib/market-history";
 import { MARKETS, type Candle } from "@/lib/feeds";
 import { referenceSymbol, subscribeReference } from "@/lib/reference-market";
+import { ChartSkeleton } from "./skeleton";
 import { PriceTick } from "./price-tick";
 import { formatUsd } from "@/lib/utils";
 import { 
@@ -970,11 +971,12 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
 
       {/* Main Layout: Drawing Sidebar + Chart Canvas */}
       <div className="flex rounded-lg overflow-hidden bg-[#191919] border border-border/40 relative">
-        {historyState !== "ready" && <div className="chart-empty" key={historyState} role="status">
+        {historyState === "loading" && <ChartSkeleton symbol={symbol} />}
+        {historyState === "unavailable" && <div className="chart-empty" role="status">
           <LineChart size={29} strokeWidth={1.3} />
-          <strong>{historyState === "loading" ? "Loading price history" : "Price history unavailable"}</strong>
-          <p>{historyState === "loading" ? `Loading ${symbol} candles.` : `No ${symbol} history is available for this interval.`}</p>
-          {historyState === "unavailable" && <button onClick={() => setHistoryAttempt(attempt => attempt + 1)}>Retry history</button>}
+          <strong>Price history unavailable</strong>
+          <p>No {symbol} history is available for this interval.</p>
+          <button onClick={() => setHistoryAttempt(attempt => attempt + 1)}>Retry history</button>
         </div>}
         {/* Left Sidebar Drawing Toolbar */}
         <div style={{display: toolsOpen ? undefined : "none"}} className="flex flex-col items-center gap-4 py-4 w-11 border-r border-border/40 bg-[#202020] text-muted-foreground select-none z-10">
@@ -1106,7 +1108,7 @@ export function TradingChart({ marketKey, symbol, currentPrice: oraclePrice, cur
 
 
           <div className="w-full relative flex-1">
-            <div ref={mainContainerRef} className="w-full relative" />
+            <div ref={mainContainerRef} className="w-full relative" style={{ minHeight: "clamp(300px, 54vh, 530px)" }} />
             
             {/* Interactive Drawing Canvas Layer */}
             <canvas 

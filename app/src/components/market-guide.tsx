@@ -11,6 +11,7 @@ import {
 import candles from "@/lib/sol-february-2025.json";
 import { MARKETS } from "@/lib/feeds";
 import { formatUsd } from "@/lib/utils";
+import { SkeletonValue } from "./skeleton";
 import { useMarketData } from "./market-data";
 import styles from "./market-guide.module.css";
 
@@ -322,7 +323,7 @@ export function SessionStudy() {
 }
 
 export function OracleGuide() {
-  const { prices } = useMarketData();
+  const { prices, snapshotLoading } = useMarketData();
   const [key, setKey] = useState("SOLUSD");
   const market = MARKETS.find((m) => m.key === key)!;
   const quote = prices[key];
@@ -385,13 +386,13 @@ export function OracleGuide() {
         <dl>
           <div>
             <dt>Last Pyth price</dt>
-            <dd>{quote ? formatUsd(quote.price) : "Awaiting feed"}</dd>
+            <dd>{quote ? formatUsd(quote.price) : snapshotLoading ? <SkeletonValue /> : "Awaiting feed"}</dd>
           </div>
           <div>
             <dt>Confidence ± USD</dt>
             <dd>
               {interval == null
-                ? "—"
+                ? (snapshotLoading ? <SkeletonValue /> : "—")
                 : new Intl.NumberFormat("en-US", {
                     maximumSignificantDigits: 4,
                   }).format(interval)}
@@ -405,7 +406,7 @@ export function OracleGuide() {
                     .toISOString()
                     .slice(0, 19)
                     .replace("T", " ")
-                : "—"}
+                : snapshotLoading ? <SkeletonValue /> : "—"}
             </dd>
           </div>
         </dl>

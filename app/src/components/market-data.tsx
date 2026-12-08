@@ -18,6 +18,7 @@ const PYTH_POLL_INTERVAL_MS = 15000;
 
 const MarketContext = createContext<{
   prices: Prices;
+  snapshotLoading: boolean;
   interest: Record<string, Interest>;
   priceStreamStatus: PriceStreamStatus;
   favorites: string[];
@@ -40,6 +41,7 @@ export function useMarketData() {
 }
 
 export function MarketDataProvider({ children }: { children: ReactNode }) {
+  const [snapshotLoading, setSnapshotLoading] = useState(true);
   const [interest, setInterest] = useState<Record<string, Interest>>({});
   useEffect(() => {
     let disposed = false;
@@ -61,7 +63,10 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
       } catch {
         if (!disposed) setInterest({});
       } finally {
-        if (!disposed) timer = setTimeout(refresh, 12000);
+        if (!disposed) {
+          setSnapshotLoading(false);
+          timer = setTimeout(refresh, 12000);
+        }
       }
     }
     refresh();
@@ -256,7 +261,7 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
 
   return (
     <MarketContext.Provider
-      value={{ prices, interest, priceStreamStatus, favorites, toggleFavorite }}
+      value={{ prices, snapshotLoading, interest, priceStreamStatus, favorites, toggleFavorite }}
     >
       {children}
     </MarketContext.Provider>

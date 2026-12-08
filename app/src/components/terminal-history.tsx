@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonRows } from "./skeleton";
 import { ArrowUpRight, History } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatPnl, formatUsd } from "@/lib/utils";
@@ -75,16 +76,16 @@ export function TerminalHistory({
         <h3>Trade history</h3>
         <span className="activity-context">{symbol}</span>
       </header>
-      {!owner || error || !fills?.length ? (
+      {owner && !error && fills === null ? (
+        <SkeletonRows label="Loading trade history" columns={4} />
+      ) : !owner || error || !fills?.length ? (
         <p className="activity-empty" role="status">
           <History size={18} />
           {!owner
             ? "Connect a wallet to see your trades."
             : error
               ? "Indexed trade history is unavailable."
-              : fills
-                ? "No indexed trades for this market."
-                : "Loading trades…"}
+              : "No indexed trades for this market."}
         </p>
       ) : (
         <table className="fill-table">

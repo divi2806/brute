@@ -12,6 +12,7 @@ export function useCollateral() {
     owner: string;
     balance: number;
   } | null>(null);
+  const [settledOwner, setSettledOwner] = useState<string>();
   const generation = useRef(0);
   const refreshAccount = useCallback(async () => {
     const request = ++generation.current;
@@ -25,6 +26,8 @@ export function useCollateral() {
         });
     } catch {
       if (request === generation.current) setAccount(null);
+    } finally {
+      if (request === generation.current) setSettledOwner(owner);
     }
   }, [owner, wallet]);
 
@@ -42,6 +45,7 @@ export function useCollateral() {
     wallet,
     internalCollateral: balanceReady ? account.balance : 0,
     balanceReady,
+    balanceLoading: !!owner && settledOwner !== owner,
     refreshAccount,
   };
 }

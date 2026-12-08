@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonRows, SkeletonValue } from "./skeleton";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -106,11 +107,13 @@ export function TradingTerminal({ selected }: { selected: MarketConfig }) {
 function MarketSession({ selected }: { selected: MarketConfig }) {
   const { signMessage } = useBruteWallet();
   const stats = useReferenceStats(referenceSymbol(selected));
+  const missingStats = stats === undefined ? <SkeletonValue label="Loading market statistics" /> : "—";
   const {
     connection,
     wallet,
     internalCollateral,
     balanceReady,
+    balanceLoading,
     refreshAccount,
   } = useCollateral();
   const { prices, interest } = useMarketData();
@@ -145,6 +148,9 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
   const [agentLoading, setAgentLoading] = useState(false);
   const [loadingPosition, setLoadingPosition] = useState(!!wallet);
   const [positionUnavailable, setPositionUnavailable] = useState(false);
+  const [firstPositionRead, setFirstPositionRead] = useState(!!wallet);
+  const [firstOrdersRead, setFirstOrdersRead] = useState(!!wallet);
+  const orderRequest = useRef(0);
   const posRequest = useRef(0);
   const actionLock = useRef(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -260,6 +266,8 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
 
   const refreshActivePosition = useCallback(async () => {
     if (!wallet) {
+      ++posRequest.current;
+      setLoadingPosition(false);
       setActivePosition(null);
       return;
     }
@@ -280,11 +288,15 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
       setPositionUnavailable(true);
       setActivePosition(null);
     } finally {
-      if (request === posRequest.current) setLoadingPosition(false);
+      if (request === posRequest.current) {
+        setFirstPositionRead(false);
+        setLoadingPosition(false);
+      }
     }
   }, [connection, wallet, selected]);
 
   const refreshTriggerOrders = useCallback(async () => {
+    const request = ++orderRequest.current;
     if (!wallet) {
       setTriggerOrders([]);
       setOrdersUnavailable(false);
@@ -295,16 +307,21 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
         `/api/orders?owner=${wallet.publicKey.toBase58()}&status=ACTIVE`,
         {
           cache: "no-store",
+          signal: AbortSignal.timeout(15000),
         },
       );
       if (!response.ok) throw new Error("Trigger orders unavailable");
       const payload = await response.json();
+      if (request !== orderRequest.current) return;
       setOrdersUnavailable(Boolean(payload.warning));
       setCanCreateTriggers(payload.canCreate === true);
       setTriggerOrders(Array.isArray(payload.orders) ? payload.orders : []);
-    } catch (error) {
+    } catch {
+      if (request !== orderRequest.current) return;
       setOrdersUnavailable(true);
       setTriggerOrders([]);
+    } finally {
+      if (request === orderRequest.current) setFirstOrdersRead(false);
     }
   }, [wallet]);
 
@@ -444,7 +461,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
     ? "Connect a wallet to manage trigger orders."
     : ordersUnavailable
       ? "Trigger orders are unavailable."
-      : !activePosition && loadingPosition
+      : !activePosition && firstPositionRead
         ? "Loading position…"
         : positionUnavailable
           ? "Position account unavailable."
@@ -628,10 +645,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
             <div>
               <dt>Ref. mark / 24h</dt>
               <dd>
-                <PriceTick
-                  value={stats?.mark ?? null}
-                  label={stats ? formatUsd(stats.mark) : "—"}
-                />{" "}
+                {stats ? <PriceTick value={stats.mark} label={formatUsd(stats.mark)} /> : missingStats}{" "}
                 {stats && (
                   <small className={stats.change >= 0 ? "up" : "down"}>
                     {stats.change >= 0 ? "↗" : "↘"}{" "}
@@ -642,11 +656,11 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
             </div>
             <div>
               <dt>Volume 24h</dt>
-              <dd>{stats ? compactUsd.format(stats.volume) : "—"}</dd>
+              <dd>{stats ? compactUsd.format(stats.volume) : missingStats}</dd>
             </div>
             <div>
               <dt>Open interest</dt>
-              <dd>{stats ? compactUsd.format(stats.interest) : "—"}</dd>
+              <dd>{stats ? compactUsd.format(stats.interest) : missingStats}</dd>
             </div>
             <div>
               <dt>Funding rate 1h</dt>
@@ -655,7 +669,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                   ? (stats.funding > 0 ? "+" : "") +
                     stats.funding.toFixed(4) +
                     "%"
-                  : "—"}
+                  : missingStats}
               </dd>
             </div>
           </dl>
@@ -736,7 +750,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                     onTriggers={() => setPanel("triggers")}
                     busy={isBusy}
                     position={activePosition}
-                    loading={loadingPosition}
+                    loading={firstPositionRead}
                   />
                 ) : (
                   <p className="activity-empty">
@@ -825,7 +839,9 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                   ))}
                 </div>
                 <h4 className="orders-heading">Active orders</h4>
-                {marketTriggers.length ? (
+                {firstOrdersRead ? (
+                  <SkeletonRows label="Loading trigger orders" rows={2} />
+                ) : marketTriggers.length ? (
                   <ul className="trigger-list">
                     {marketTriggers.map((order) => (
                       <li key={order.id}>
@@ -906,6 +922,8 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                     statusLabel={agentSignal.status.label}
                     source={agentSignal.source}
                   />
+                ) : agentLoading ? (
+                  <SkeletonRows label="Analyzing market" rows={3} columns={2} />
                 ) : (
                   <p className="activity-note">
                     Analyze {selected.symbol} using the latest oracle price and
@@ -980,7 +998,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                       <strong>
                         {balanceReady
                           ? "Available " + formatBrute(internalCollateral)
-                          : wallet
+                          : balanceLoading ? <SkeletonValue label="Loading collateral balance" /> : wallet
                             ? "Balance unavailable"
                             : "Wallet disconnected"}
                       </strong>

@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonRows, SkeletonValue } from "./skeleton";
 import Link from "next/link";
 import { type Interest, usableSettlementQuote } from "@/lib/market-snapshot";
 import { useMarketClock } from "./market-data";
@@ -17,6 +18,7 @@ interface PortfolioProps {
   wallet: AnchorWallet;
   interest: Record<string, Interest>;
   balanceReady: boolean;
+  balanceLoading: boolean;
   internalCollateral: number;
   onNavigate: (tab: "trade" | "portfolio") => void;
   onRefresh: () => Promise<void>;
@@ -37,6 +39,7 @@ export function PortfolioPage({
   wallet,
   interest,
   balanceReady,
+  balanceLoading,
   internalCollateral,
   onNavigate,
   onRefresh,
@@ -60,12 +63,11 @@ export function PortfolioPage({
   const [closingKey, setClosingKey] = useState<string | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState("100");
   const [withdrawing, setWithdrawing] = useState(false);
-  const [activity, setActivity] = useState<any[] | null>(null);
+  const [activity, setActivity] = useState<any[] | null>();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const fetchPositions = useCallback(async () => {
     if (!wallet) return;
-    setLoading(true);
     setErrorMsg(null);
     try {
       const program = getProgram(connection, wallet);
@@ -95,7 +97,7 @@ export function PortfolioPage({
   const fetchActivity = useCallback(async () => {
     try {
       const response = await fetch(`/api/trades?address=${wallet.publicKey.toBase58()}&limit=25`, {
-        cache: "no-store",
+        cache: "no-store", signal: AbortSignal.timeout(15000),
       });
       const payload = await response.json();
       setActivity(response.ok && Array.isArray(payload.trades) ? payload.trades : null);
@@ -159,12 +161,12 @@ export function PortfolioPage({
       <div className="portfolio-summary grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-muted/30 p-5">
           <p className="text-xs text-muted-foreground">Net Account Value</p>
-          <p className="text-2xl font-bold font-mono tracking-tight mt-1">{netAccountValue === null ? "—" : formatUsd(netAccountValue)}</p>
+          <p className="text-2xl font-bold font-mono tracking-tight mt-1">{loading || balanceLoading ? <SkeletonValue /> : netAccountValue === null ? "—" : formatUsd(netAccountValue)}</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Collateral + Margin + PnL</p>
         </div>
         <div className="rounded-xl border border-border bg-muted/30 p-5">
           <p className="text-xs text-muted-foreground">Free Collateral</p>
-          <p className="text-2xl font-bold font-mono tracking-tight mt-1 text-primary">{balanceReady ? formatBrute(internalCollateral) : "—"}</p>
+          <p className="text-2xl font-bold font-mono tracking-tight mt-1 text-primary">{balanceReady ? formatBrute(internalCollateral) : balanceLoading ? <SkeletonValue /> : "—"}</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Available to open positions</p>
           <div className="mt-3 flex gap-2">
             <input
@@ -185,13 +187,13 @@ export function PortfolioPage({
         </div>
         <div className="rounded-xl border border-border bg-muted/30 p-5">
           <p className="text-xs text-muted-foreground">Active Position Margin</p>
-          <p className="text-2xl font-bold font-mono tracking-tight mt-1">{positionsReady ? formatUsd(totalMargin) : "—"}</p>
+          <p className="text-2xl font-bold font-mono tracking-tight mt-1">{positionsReady ? formatUsd(totalMargin) : loading ? <SkeletonValue /> : "—"}</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Locked as collateral</p>
         </div>
         <div className="rounded-xl border border-border bg-muted/30 p-5">
           <p className="text-xs text-muted-foreground">Unrealized P&L</p>
           <p className="text-2xl font-bold font-mono tracking-tight mt-1 text-neutral-700">
-            {totalPnl === null ? "—" : (totalPnl >= 0 ? "+" : "") + formatUsd(totalPnl)}
+            {loading ? <SkeletonValue /> : totalPnl === null ? "—" : (totalPnl >= 0 ? "+" : "") + formatUsd(totalPnl)}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Current active positions P&L</p>
         </div>
@@ -245,10 +247,7 @@ export function PortfolioPage({
           {/* Subtab Body */}
           {subTab === "all" ? (
             loading ? (
-              <div className="flex flex-col items-center justify-center py-20 gap-3">
-                <Loader2 className="h-8 w-8 text-primary animate-spin" />
-                <p className="text-sm text-muted-foreground font-mono">Fetching active positions on-chain...</p>
-              </div>
+              <SkeletonRows label="Loading portfolio positions" columns={4} />
             ) : !positionsReady ? (
               <button className="board-empty" onClick={fetchPositions}>Retry position lookup</button>
             ) : positions.length === 0 ? (
@@ -329,9 +328,9 @@ export function PortfolioPage({
             )
           ) : subTab === "activity" ? (
             <div className="overflow-hidden rounded-lg border border-border bg-muted/30">
-              {!activity?.length ? (
+              {activity === undefined ? <SkeletonRows label="Loading wallet history" columns={2} /> : !activity?.length ? (
                 <div className="py-12 text-center text-sm text-muted-foreground">
-                  {activity ? "No indexed wallet transactions yet." : "Waiting for indexed wallet history."}
+                  {activity ? "No indexed wallet transactions yet." : "Wallet history unavailable."}
                 </div>
               ) : (
                 <div className="divide-y divide-border/50">
@@ -360,12 +359,12 @@ export function PortfolioPage({
             </div>
           ) : (
             <div className="py-12 text-center text-muted-foreground border border-border border-dashed rounded-lg">
-              {settlements?.length ? settlements.map(item => (
+              {activity === undefined ? <SkeletonRows label="Loading settlements" columns={2} /> : settlements?.length ? settlements.map(item => (
                 <a key={item.id} className="flex justify-between px-5 py-2" href={`https://explorer.solana.com/tx/${item.signature}?cluster=devnet`} target="_blank" rel="noreferrer">
                   <span>{item.marketSymbol} · {item.eventType === "POSITION_LIQUIDATED" ? "Liquidated" : "Closed"}</span>
                   <span>Settlement {item.settlementUsd == null ? "—" : formatBrute(Number(item.settlementUsd))} ↗</span>
                 </a>
-              )) : activity ? "No settlements in your latest 25 events." : "Waiting for indexed wallet history."}
+              )) : activity ? "No settlements in your latest 25 events." : "Wallet history unavailable."}
             </div>
           )}
         </div>
@@ -404,7 +403,7 @@ export function PortfolioPage({
             <div className="flex flex-col gap-2">
               <div className="flex justify-between text-sm py-1 border-b border-border/40">
                 <span className="text-muted-foreground">Committed margin</span>
-                <span className="font-mono">{positionsReady ? formatUsd(totalMargin) : "—"}</span>
+                <span className="font-mono">{positionsReady ? formatUsd(totalMargin) : loading ? <SkeletonValue /> : "—"}</span>
               </div>
               <div className="flex justify-between text-sm py-1 border-b border-border/40">
                 <span className="text-muted-foreground">Required maintenance margin</span>
@@ -412,7 +411,7 @@ export function PortfolioPage({
               </div>
               <div className="flex justify-between text-sm py-1">
                 <span className="text-muted-foreground">Account Leverage</span>
-                <span className="font-mono">{netAccountValue === null ? "—" : positions.length > 0 && netAccountValue > 0 ? `${(positions.reduce((sum, pos) => sum + pos.sizeUsd, 0) / netAccountValue).toFixed(2)}x` : "0.0x"}</span>
+                <span className="font-mono">{loading || balanceLoading ? <SkeletonValue /> : netAccountValue === null ? "—" : positions.length > 0 && netAccountValue > 0 ? `${(positions.reduce((sum, pos) => sum + pos.sizeUsd, 0) / netAccountValue).toFixed(2)}x` : "0.0x"}</span>
               </div>
             </div>
           </div>
@@ -425,7 +424,7 @@ export function PortfolioPage({
             <Award className="h-10 w-10 text-primary opacity-80" />
             <div>
               <p className="text-xs text-muted-foreground">Recent indexed events</p>
-              <p className="text-xl font-bold font-mono tracking-tight">{activity?.length ?? "—"}</p>
+              <p className="text-xl font-bold font-mono tracking-tight">{activity === undefined ? <SkeletonValue /> : activity?.length ?? "—"}</p>
             </div>
           </div>
           <div className="rounded-xl border border-border bg-muted/25 p-5 flex items-center gap-4">
@@ -433,7 +432,7 @@ export function PortfolioPage({
             <div>
               <p className="text-xs text-muted-foreground">Open P&L</p>
               <p className="text-xl font-bold font-mono tracking-tight text-neutral-700">
-                {totalPnl === null ? "—" : (totalPnl >= 0 ? "+" : "") + formatUsd(totalPnl)}
+                {loading ? <SkeletonValue /> : totalPnl === null ? "—" : (totalPnl >= 0 ? "+" : "") + formatUsd(totalPnl)}
               </p>
             </div>
           </div>
@@ -441,7 +440,7 @@ export function PortfolioPage({
             <Coins className="h-10 w-10 text-neutral-700 opacity-80" />
             <div>
               <p className="text-xs text-muted-foreground">Open Positions</p>
-              <p className="text-xl font-bold font-mono tracking-tight">{positionsReady ? positions.length : "—"}</p>
+              <p className="text-xl font-bold font-mono tracking-tight">{positionsReady ? positions.length : loading ? <SkeletonValue /> : "—"}</p>
             </div>
           </div>
           <div className="rounded-xl border border-border bg-muted/25 p-5 flex items-center gap-4">
@@ -449,7 +448,7 @@ export function PortfolioPage({
             <div>
               <p className="text-xs text-muted-foreground">Avg. Leverage</p>
               <p className="text-xl font-bold font-mono tracking-tight">
-                {!positionsReady ? "—" : positions.length > 0
+                {loading ? <SkeletonValue /> : !positionsReady ? "—" : positions.length > 0
                   ? `${(positions.reduce((sum, pos) => sum + pos.sizeUsd / pos.collateralUsd, 0) / positions.length).toFixed(2)}x`
                   : "0.00x"}
               </p>

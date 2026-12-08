@@ -2,9 +2,9 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Layers,
-  Loader2,
   SlidersHorizontal,
 } from "lucide-react";
+import { SkeletonRows } from "./skeleton";
 import { PriceTick } from "./price-tick";
 import { type MarketConfig } from "@/lib/feeds";
 import { formatPnl, formatUsd, MICRO } from "@/lib/utils";
@@ -33,19 +33,8 @@ export function TerminalPosition({
   onClose: () => void;
   onTriggers: () => void;
 }) {
-  if (!position)
-    return (
-      <p className="activity-empty" role="status">
-        {loading ? (
-          <Loader2 size={18} className="animate-spin" />
-        ) : (
-          <Layers size={18} />
-        )}
-        {loading
-          ? "Loading position…"
-          : "No open position in " + market.symbol + "."}
-      </p>
-    );
+  if (!position && loading) return <SkeletonRows label="Loading position" rows={3} />;
+  if (!position) return <p className="activity-empty" role="status"><Layers size={18} />No open position in {market.symbol}.</p>;
 
   const long = Number(position.side) === 0;
   const entry = Number(position.entryPriceMicroUsd) / MICRO;

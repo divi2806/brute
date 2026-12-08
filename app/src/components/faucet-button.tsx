@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonValue } from "./skeleton";
 import { useEffect, useState } from "react";
 import { Button } from "./button";
 
@@ -22,7 +23,7 @@ export function FaucetButton({ address, busy, runAction }: Props) {
     const controller = new AbortController();
     async function refresh() {
       try {
-        const res = await fetch("/api/faucet?address=" + address, { cache: "no-store", signal: controller.signal });
+        const res = await fetch("/api/faucet?address=" + address, { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
         if (!res.ok) throw new Error();
         const next: Status = await res.json();
         if (!controller.signal.aborted) { setSnapshot({ address: address!, status: next }); setUnavailable(false); }
@@ -54,7 +55,7 @@ export function FaucetButton({ address, busy, runAction }: Props) {
             return payload.signature;
           } finally { setRevision(value => value + 1); }
         }, "Test BRUTE minted")}>
-        {status?.reason === "pending" ? "Confirming mint…" : status?.reason === "wallet" ? "Already claimed" : status?.reason === "capacity" ? "Faucet at capacity" : status ? `Claim ${status.amount.toLocaleString()} BRUTE` : address && !unavailable ? "Checking faucet…" : "Claim test BRUTE"}
+        {status?.reason === "pending" ? "Confirming mint…" : status?.reason === "wallet" ? "Already claimed" : status?.reason === "capacity" ? "Faucet at capacity" : status ? `Claim ${status.amount.toLocaleString()} BRUTE` : address && !unavailable ? <SkeletonValue label="Checking faucet availability" /> : "Claim test BRUTE"}
       </Button>
       {nextClaim && status?.reason !== "pending" && <p className="text-xs text-muted-foreground">Next claim · {nextClaim}</p>}
       {address && unavailable && <button type="button" className="text-xs underline" onClick={() => setRevision(value => value + 1)}>Retry faucet status</button>}

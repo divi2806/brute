@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartSkeleton, SkeletonValue } from "./skeleton";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight, Search, Star } from "lucide-react";
@@ -77,18 +78,18 @@ function Sparkline({ candles }: { candles: Candle[] }) {
 }
 
 function FeaturedCard({ market }: { market: MarketConfig }) {
-  const { prices, interest } = useMarketData();
+  const { prices, interest, snapshotLoading } = useMarketData();
   const rules = interest[market.key];
   const [history, setHistory] = useState<Awaited<
     ReturnType<typeof loadMarketHistory>
-  > | null>(null);
+  > | null>();
   useEffect(() => {
     let active = true;
     loadMarketHistory(market, 60, 24)
       .then((data) => {
         if (active) setHistory(data);
       })
-      .catch(() => {});
+      .catch(() => { if (active) setHistory(null); });
     return () => {
       active = false;
     };
@@ -110,6 +111,8 @@ function FeaturedCard({ market }: { market: MarketConfig }) {
         </div>
         {history ? (
           <Sparkline candles={history.candles} />
+        ) : history === undefined ? (
+          <ChartSkeleton symbol={market.symbol} compact />
         ) : (
           <div className="contract-term">
             <span>Maintenance margin</span>
@@ -121,9 +124,9 @@ function FeaturedCard({ market }: { market: MarketConfig }) {
             <small>
               {fresh ? "Oracle price" : history?.source || "Last oracle price"}
             </small>
-            <b>{price ? formatUsd(price) : "—"}</b>
+            <b>{price ? formatUsd(price) : snapshotLoading ? <SkeletonValue /> : "—"}</b>
           </div>
-          <em>{rules ? rules.maxLeverage + "×" : "—"}</em>
+          <em>{rules ? rules.maxLeverage + "×" : snapshotLoading ? <SkeletonValue /> : "—"}</em>
         </div>
       </Link>
     </article>
@@ -159,7 +162,7 @@ export function MarketBoard({
   category?: string;
   watchlist: boolean;
 }) {
-  const { favorites, prices, interest } = useMarketData();
+  const { favorites, prices, interest, snapshotLoading } = useMarketData();
   const now = useMarketClock();
   const [query, setQuery] = useState("");
   const asset = categories.find(
@@ -247,10 +250,10 @@ export function MarketBoard({
               </span>
               <span>{market.category}</span>
               <span>
-                {prices[market.key] ? formatUsd(prices[market.key].price) : "—"}
+                {prices[market.key] ? formatUsd(prices[market.key].price) : snapshotLoading ? <SkeletonValue /> : "—"}
               </span>
-              <span>{interest[market.key] ? interest[market.key].maxLeverage + "×" : "—"}</span>
-              <span>{interest[market.key] ? interest[market.key].feeBps / 100 + "%" : "—"}</span>
+              <span>{interest[market.key] ? interest[market.key].maxLeverage + "×" : snapshotLoading ? <SkeletonValue /> : "—"}</span>
+              <span>{interest[market.key] ? interest[market.key].feeBps / 100 + "%" : snapshotLoading ? <SkeletonValue /> : "—"}</span>
               <ArrowUpRight size={15} />
             </Link>
             <Favorite market={market} />

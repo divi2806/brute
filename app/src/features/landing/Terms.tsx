@@ -1,3 +1,5 @@
+import { useMarketData } from "@/components/market-data";
+import { SkeletonValue } from "@/components/skeleton";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,6 +12,7 @@ import { utc } from "./content/market";
 import { useQuotes } from "./hooks";
 const categories = ["All markets", "Crypto", "Equities", "Metals", "Forex"];
 export function Terms() {
+  const { snapshotLoading } = useMarketData();
   const prices = useQuotes();
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState("All markets");
@@ -106,7 +109,7 @@ export function Terms() {
                     </Link>
                   </th>
                   <td>
-                    {quote ? formatUsd(quote.price) : "Awaiting feed"}
+                    {quote ? formatUsd(quote.price) : snapshotLoading ? <SkeletonValue /> : "Awaiting feed"}
                     {quote && !getMarketStatus(m, quote.publishTime).isOpen && (
                       <small className="br-delayed">Last published</small>
                     )}
@@ -121,7 +124,7 @@ export function Terms() {
                         {utc(quote.publishTime).slice(0, -4)}
                       </time>
                     ) : (
-                      "—"
+                      snapshotLoading ? <SkeletonValue /> : "—"
                     )}
                   </td>
                   <td>{m.maxLeverage}×</td>

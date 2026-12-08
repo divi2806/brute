@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonValue } from "./skeleton";
 import { useLayoutEffect, useId, useRef, useState } from "react";
 import { Check, Copy, LogOut, Wallet } from "lucide-react";
 import { truncateAddress } from "@/lib/utils";
@@ -45,7 +46,7 @@ export function CustomWalletConnect({ className = "" }: { className?: string }) 
           setError("");
         }}>
         <Wallet size={15} />
-        {address ? truncateAddress(address) : authenticated ? "Wallet account" : "Connect wallet"}
+        {!ready && login ? <SkeletonValue label="Loading wallet" /> : address ? truncateAddress(address) : authenticated ? "Wallet account" : "Connect wallet"}
       </button>
       {authenticated && <div id={id} ref={panel} popover="auto" className="br-wallet-popover" style={{ visibility: open ? "visible" : "hidden" }} role="group" aria-label="Wallet actions"
         onToggle={e => setOpen(e.currentTarget.matches(":popover-open"))}

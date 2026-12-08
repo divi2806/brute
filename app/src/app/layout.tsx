@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./workspace.css";
+import "./skeleton.css";
 import "@/features/landing/film/film.css";
 import { SiteFooter } from "@/features/landing/film/SiteFooter";
 import { ExchangeHeader } from "@/components/exchange-header";

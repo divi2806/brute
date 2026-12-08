@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonRows, SkeletonValue } from "./skeleton";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { FaucetButton } from "./faucet-button";
@@ -24,7 +25,6 @@ import {
   depositBrute,
   withdrawBrute,
 } from "@/lib/brute-client";
-import { MARKETS } from "@/lib/feeds";
 import { formatBrute, formatUsd, truncateAddress } from "@/lib/utils";
 import { Button } from "./button";
 import { CustomWalletConnect } from "./custom-wallet";
@@ -41,13 +41,14 @@ export function SettingsWorkspace() {
   const [withdrawAmount, setWithdrawAmount] = useState("100");
   const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [devnetHealth, setDevnetHealth] = useState<any>(null);
-  const [protocolDashboard, setProtocolDashboard] = useState<any>(null);
+  const [devnetHealth, setDevnetHealth] = useState<any>();
+  const [protocolDashboard, setProtocolDashboard] = useState<any>();
   const refreshProtocolDashboard = useCallback(async () => {
     if (!wallet) {
       setProtocolDashboard(null);
       return;
     }
+    setProtocolDashboard((previous: any) => previous ?? undefined);
     try {
       setProtocolDashboard(await fetchProtocolDashboard(connection, wallet));
     } catch (error) {
@@ -58,7 +59,7 @@ export function SettingsWorkspace() {
 
   const refreshDevnetStatus = useCallback(async () => {
     try {
-      const response = await fetch("/api/ready", { cache: "no-store" });
+      const response = await fetch("/api/ready", { cache: "no-store", signal: AbortSignal.timeout(15000) });
       setDevnetHealth(await response.json());
     } catch (error) {
       console.warn("Failed to load devnet status.", error);
@@ -158,6 +159,8 @@ function SettingsPage({
   protocolDashboard: any;
   refreshDevnetStatus: () => Promise<void>;
 }) {
+  const { snapshotLoading } = useMarketData();
+  const missingDashboard = wallet && protocolDashboard === undefined ? <SkeletonValue /> : "—";
   const steps = [
     {
       title: "Connect wallet",
@@ -238,7 +241,7 @@ function SettingsPage({
               <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Health endpoint</span>
                 <span className="text-neutral-700">
-                  {devnetHealth ? (devnetHealth.ok ? "online" : "degraded") : "checking"}
+                  {devnetHealth ? (devnetHealth.ok ? "online" : "degraded") : devnetHealth === undefined ? <SkeletonValue label="Checking service health" /> : "unavailable"}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
@@ -250,7 +253,7 @@ function SettingsPage({
                 <span>
                   {Number.isFinite(selectedPriceAge)
                     ? `${selectedPriceAge.toFixed(1)}s`
-                    : "syncing"}
+                    : snapshotLoading ? <SkeletonValue /> : "Unavailable"}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
@@ -279,7 +282,7 @@ function SettingsPage({
                 value={
                   protocolDashboard
                     ? formatBrute(protocolDashboard.vaultBalance)
-                    : "---"
+                    : missingDashboard
                 }
               />
               <MetricMini
@@ -287,7 +290,7 @@ function SettingsPage({
                 value={
                   protocolDashboard
                     ? formatBrute(protocolDashboard.feeVaultBalance)
-                    : "---"
+                    : missingDashboard
                 }
               />
               <MetricMini
@@ -295,7 +298,7 @@ function SettingsPage({
                 value={
                   protocolDashboard
                     ? formatBrute(protocolDashboard.userCollateral)
-                    : "---"
+                    : missingDashboard
                 }
               />
               <MetricMini
@@ -303,7 +306,7 @@ function SettingsPage({
                 value={
                   protocolDashboard
                     ? formatUsd(protocolDashboard.openInterest)
-                    : "---"
+                    : missingDashboard
                 }
               />
               <MetricMini
@@ -311,7 +314,7 @@ function SettingsPage({
                 value={
                   protocolDashboard
                     ? formatUsd(protocolDashboard.reserve)
-                    : "---"
+                    : missingDashboard
                 }
               />
               <MetricMini
@@ -319,7 +322,7 @@ function SettingsPage({
                 value={
                   protocolDashboard
                     ? formatUsd(Math.max(0, -protocolDashboard.reserve))
-                    : "—"
+                    : missingDashboard
                 }
               />
             </div>
@@ -329,18 +332,9 @@ function SettingsPage({
         <div className="mt-5 rounded-lg border border-border bg-background/40 p-5">
           <h3 className="text-sm font-bold">Risk Controls</h3>
           <div className="mt-4 grid gap-2 lg:grid-cols-2">
-            {(
-              protocolDashboard?.markets ??
-              MARKETS.map((market) => ({
-                market,
-                isActive: true,
-                openInterestLong: 0,
-                openInterestShort: 0,
-                maxPosition: 50000,
-                maxOpenInterest: 500000,
-                maxSkewBps: 7000,
-              }))
-            ).map((row: any) => {
+            {wallet && protocolDashboard === undefined ? <SkeletonRows label="Loading market risk controls" /> : !protocolDashboard ? (
+              <p className="text-xs text-muted-foreground">{wallet ? "Risk controls unavailable." : "Connect a wallet to view market risk controls."}</p>
+            ) : protocolDashboard.markets.map((row: any) => {
               const totalOi = row.openInterestLong + row.openInterestShort;
               const skew =
                 totalOi > 0
