@@ -492,11 +492,13 @@ body:has(.terminal-shell) {
   border-color: #888d94;
 }
 .terminal-shell .margin-input input {
+  flex: 1 1 0;
   min-width: 0;
   font: 600 35px var(--display) !important;
 }
 .terminal-shell .token-pill {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   background: #292d34 !important;
