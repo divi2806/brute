@@ -1,0 +1,44 @@
+name: Deploy Brute
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: railway-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'divi2806/brute' && github.actor_id == '142254266' && github.triggering_actor == 'divi2806'
+    environment: railway-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: npm install --global @railway/cli@5.49.6
+      - name: Release web and workers
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          : "${RAILWAY_TOKEN:?Set the Brute production project token in the railway-production environment}"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          target=(--project 7eb94f26-8610-4245-bfd5-b68f4c6216cd --environment 3702ff8e-9905-4d2b-8477-67c02d855b46)
+          services=(web indexer keeper liquidator)
+          release="GitHub $GITHUB_SHA run $GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+          for service in "${services[@]}"; do
+            railway up app --path-as-root "${target[@]}" --service "$service" --message "$release" --detach
+          done
+          for service in "${services[@]}"; do
+            while true; do
+              deployments=$(railway deployment list "${target[@]}" --service "$service" --json)
+              state=$(jq -r --arg release "$release" '[.[] | select(.meta.cliMessage == $release)][0].status // "QUEUED"' <<< "$deployments")
+              case "$state" in
+                SUCCESS) break ;;
+                QUEUED|INITIALIZING|BUILDING|DEPLOYING|WAITING) sleep 10 ;;
+                *) echo "$service deployment ended with $state"; exit 1 ;;
+              esac
+            done
+          done
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --max-time 15 https://brute.up.railway.app/api/ready | jq -e '.ok and .cluster == "devnet"'

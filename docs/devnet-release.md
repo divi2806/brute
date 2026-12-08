@@ -61,6 +61,8 @@ For an empty database run `npm ci` and `npm run db:deploy` from `app` with a mig
 
 The first indexer pass starts with the newest 100 finalized program transactions. Later passes paginate back to the last stored signature. Replaying a transaction repairs decoded fields and preserves existing event IDs. A manual older page uses `INDEX_BEFORE=<oldest-signature> npm run indexer:backfill`. Continue with the oldest signature printed by each run until a page is empty. Each release database belongs to one program and cluster.
 
+Pushes to `main` by `divi2806` release web, indexer, keeper and liquidator through GitHub Actions. The workflow reads `RAILWAY_TOKEN` from the `railway-production` GitHub environment. Use a Railway project token scoped to Brute production. Each release checks all four deployments and the public readiness endpoint.
+
 For each worker, deploy the same app directory with `railway up app --path-as-root --service <role> --detach` from the repository root. Check `railway logs --service <role> --lines 30` for completed cycles. Deploy the matching web revision from the repository root with `railway up app --path-as-root --service web --environment production --detach`. The web image embeds the public variables during the build. Rebuild when they change. Verify `/api/health` for HTTP availability and `/api/ready` for trading readiness.
 
 ## Public acceptance and operations
