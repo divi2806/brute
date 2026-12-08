@@ -24,6 +24,7 @@ const config: PrivyClientConfig = {
     logo: "/icons/brute.svg",
     landingHeader: "Connect to Brute",
     walletChainType: "solana-only",
+    walletList: ["detected_solana_wallets", "phantom", "solflare", "backpack"],
     showWalletLoginFirst: true,
   },
   loginMethods: ["wallet", "email"],
