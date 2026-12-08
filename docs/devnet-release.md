@@ -2,7 +2,7 @@
 
 The Brute Railway project hosts the Next.js terminal and API, Postgres, a finalized event indexer, a trigger keeper, and a liquidation worker. Wallets sign transactions on Solana devnet. Postgres stores indexed history and signed trigger requests. The Solana program owns balances, positions, limits, and settlement.
 
-[Terminal](https://brute-public-devnet.up.railway.app/trade/sol-usd) · [Live readiness](https://brute-public-devnet.up.railway.app/api/ready) · [Railway project](https://railway.com/project/7eb94f26-8610-4245-bfd5-b68f4c6216cd)
+[Terminal](https://brute.up.railway.app/trade/sol-usd) · [Live readiness](https://brute.up.railway.app/api/ready) · [Railway project](https://railway.com/project/7eb94f26-8610-4245-bfd5-b68f4c6216cd)
 ## Release ledger
 
 | Component | Evidence and acceptance |
@@ -13,7 +13,7 @@ The Brute Railway project hosts the Next.js terminal and API, Postgres, a finali
 | Program | Deployed at slot `530530652` on Solana devnet. The 494,672 executable bytes matched the SBPF v3 release build, SHA-256 `5d6bb0230f73e577f71ea010169af87133a82d4e0b920c327ca9ea36948e1503`. [Deployment transaction](https://explorer.solana.com/tx/14E5nEnUSA7qPvRZWAvdHoQRyRQCpgrzPsjx9G878RQT4P2yv4EV1PRySjnm8EWyNZr9dAkoRZ1z93T9UyB1Wez?cluster=devnet) |
 | Workers | All three worker services deployed. An operating process can still have a failed work cycle. Check the heartbeat and the logs. The keeper needs the initialized protocol and its registered signing key. |
 | Markets | All eight market accounts were initialized after the reserve received 100,000 test BRUTE. [Reserve funding transaction](https://explorer.solana.com/tx/3wKjAyBYga3Xdb5jK4mT7EkQ5zWkJ9UrXyCCVvFzQhzKpiH5m4cGWAi1pj89UvkQaUQwbhjzQAEG2wdGgj3ihsXg?cluster=devnet) |
-| Verification | A test wallet deposited 5 BRUTE through the Railway terminal, opened and closed a SOL/USD long, opened a second long, and withdrew its remaining 4.998005 BRUTE. The operator cancelled one wallet-signed trigger and the keeper settled another. The wallet finished with zero protocol collateral and zero positions. [Indexed wallet history](https://brute-public-devnet.up.railway.app/api/trades?address=DRi6Y9VScnSfkkG9t38T3ZvnrkbYDxEbrd2eZmrAHsJ1) · [Keeper settlement](https://explorer.solana.com/tx/2E8YPL1oKj8mMGPKVQFZ4nUFuQCEoFN8t71G76fXL88McLEppfSovWJTUW7GzhdZyeZgW8LnkU4Rs3VwFiVDNRyj?cluster=devnet) |
+| Verification | A test wallet deposited 5 BRUTE through the Railway terminal, opened and closed a SOL/USD long, opened a second long, and withdrew its remaining 4.998005 BRUTE. The operator cancelled one wallet-signed trigger and the keeper settled another. The wallet finished with zero protocol collateral and zero positions. [Indexed wallet history](https://brute.up.railway.app/api/trades?address=DRi6Y9VScnSfkkG9t38T3ZvnrkbYDxEbrd2eZmrAHsJ1) · [Keeper settlement](https://explorer.solana.com/tx/2E8YPL1oKj8mMGPKVQFZ4nUFuQCEoFN8t71G76fXL88McLEppfSovWJTUW7GzhdZyeZgW8LnkU4Rs3VwFiVDNRyj?cluster=devnet) |
 
 The previous deployment at brute-tan.vercel.app used a different program, mint and database. Users with balances or positions there need that deployment to manage them.
 
@@ -36,7 +36,7 @@ solana balance --keypair "$BRUTE_UPGRADE_AUTHORITY_KEYPAIR" --url "$SOLANA_RPC_U
 bash scripts/deploy.sh --initial
 (cd app && npx --no-install tsx scripts/bootstrap-devnet.ts)
 bash scripts/deploy.sh --check
-node app/scripts/smoke-devnet.mjs https://brute-public-devnet.up.railway.app
+node app/scripts/smoke-devnet.mjs https://brute.up.railway.app
 ```
 
 For later upgrades, preserve the existing program ID and account layouts. Build and test the exact revision, archive the previous binary and IDL, then use `bash scripts/deploy.sh --upgrade`. Reuse the deployment buffer for an interrupted upload. Check the program deploy slot after confirmation.

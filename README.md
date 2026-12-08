@@ -10,8 +10,8 @@ This repo includes the on-chain Anchor program, Next.js frontend, API routes, Py
 | --- | --- |
 | Product | Brute |
 | Network | Solana devnet |
-| Web and API | [Public devnet terminal](https://brute-public-devnet.up.railway.app/trade/sol-usd) |
-| Release status | [Live dependency checks](https://brute-public-devnet.up.railway.app/api/ready) |
+| Web and API | [Public devnet terminal](https://brute.up.railway.app/trade/sol-usd) |
+| Release status | [Live dependency checks](https://brute.up.railway.app/api/ready) |
 | Deployed program | [DS5WZYJHzes3oa19eX6hiZU15d782AhZKRVkuUkXfu3Y](https://explorer.solana.com/address/DS5WZYJHzes3oa19eX6hiZU15d782AhZKRVkuUkXfu3Y?cluster=devnet) |
 | BRUTE mint | `CSQrXHzLnVQMhrskW21Qepsz7jdxTkoo4qDkm2qNgHpc` |
 
