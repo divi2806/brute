@@ -26,25 +26,25 @@ function parseSignalContent(content: string) {
   }
 }
 
-async function modelSignal(apiKey: string, model: string, input: object): Promise<Signal | null> {
-  const baseUrl = process.env.LLM_BASE_URL ?? DEFAULT_BASE_URL;
+type Provider = "anthropic" | "opencode";
+const instructions = "Use the supplied devnet market data to return only JSON with bias LONG, SHORT or WAIT, numeric confidence between 0 and 100, entry, invalidation and takeProfit as positive numbers or null, and short rationale and riskNote strings.";
+
+async function modelSignal(provider: Provider, apiKey: string, model: string, input: object): Promise<Signal | null> {
+  const messages = [{ role: "user", content: JSON.stringify(input) }];
+  const anthropic = provider === "anthropic";
+  const url = anthropic ? "https://api.anthropic.com/v1/messages" : (process.env.LLM_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/$/, "") + "/chat/completions";
+  const headers = new Headers({ Authorization: "Bearer " + apiKey, "Content-Type": "application/json" });
+  if (anthropic) headers.set("anthropic-version", "2026-10-21");
+  const body = anthropic
+    ? { model, max_tokens: 512, system: instructions, messages }
+    : { model, temperature: 0.2, messages: [{ role: "system", content: instructions }, ...messages] };
   try {
-    const response = await fetch(baseUrl.replace(/\/$/, "") + "/chat/completions", {
-      method: "POST",
-      signal: AbortSignal.timeout(15000),
-      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        messages: [
-          { role: "system", content: "Provide an educational devnet signal in JSON. Return bias LONG, SHORT or WAIT, numeric confidence between 0 and 100, entry, invalidation and takeProfit as positive numbers or null, and a short rationale and riskNote." },
-          { role: "user", content: JSON.stringify(input) },
-        ],
-      }),
-    });
+    const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
     if (!response.ok) return null;
     const payload = await response.json();
-    const content = payload?.choices?.[0]?.message?.content;
+    const content = anthropic
+      ? payload.content?.find((block: { type: string }) => block.type === "text")?.text
+      : payload.choices?.[0]?.message?.content;
     if (typeof content !== "string") return null;
     const signal = parseSignalContent(content);
     if (!signal || !["LONG", "SHORT", "WAIT"].includes(signal.bias) ||
@@ -57,6 +57,9 @@ async function modelSignal(apiKey: string, model: string, input: object): Promis
     return null;
   }
 }
+
+type ModelResult = { signal: Signal | null; price: number; publishTime: number };
+const recent = new Map<string, { expires: number; result: Promise<ModelResult> }>();
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -84,11 +87,23 @@ export async function POST(request: Request) {
   const features = signalFeatures(candles, quote.price, now);
   if (!features) return wait("Waiting for a recent, continuous series of five-minute candles.");
 
-  const model = process.env.LLM_MODEL ?? DEFAULT_MODEL;
-  const key = process.env.OPENCODE_API_KEY;
-  const analysis = key ? await modelSignal(key, model, { ...context, price: quote, features }) : null;
-  if (!usableSettlementQuote(quote, Date.now() / 1000)) return wait("The Pyth price expired during analysis. Analyze again for the latest price.");
-  return NextResponse.json(analysis
-    ? { ...context, source: "opencode", model, signal: analysis }
-    : { ...context, source: "fallback", signal: momentumSignal(features) });
+  const provider = process.env.ANTHROPIC_API_KEY ? "anthropic" : "opencode";
+  const model = provider === "anthropic" ? process.env.ANTHROPIC_MODEL || "claude-haiku-5-5" : process.env.LLM_MODEL ?? DEFAULT_MODEL;
+  const key = provider === "anthropic" ? process.env.ANTHROPIC_API_KEY : process.env.OPENCODE_API_KEY;
+  if (key) {
+    const cacheKey = market.key + ":" + provider;
+    let entry = recent.get(cacheKey);
+    if (!entry || entry.expires <= Date.now()) {
+      const result = modelSignal(provider, key, model, { ...context, price: quote, features })
+        .then(signal => ({ signal, price: quote.price, publishTime: quote.publishTime }));
+      entry = { expires: Date.now() + 30000, result };
+      recent.set(cacheKey, entry);
+    }
+    const analysis = await entry.result;
+    if (!usableSettlementQuote(quote, Date.now() / 1000)) return wait("The Pyth price expired during analysis. Analyze again for the latest price.");
+    if (analysis.signal && Date.now() / 1000 - analysis.publishTime <= 60) {
+      return NextResponse.json({ ...context, source: provider, model, signalPrice: analysis.price, signalTime: analysis.publishTime, signal: analysis.signal });
+    }
+  }
+  return NextResponse.json({ ...context, source: "fallback", signal: momentumSignal(features) });
 }

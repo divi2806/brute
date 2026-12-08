@@ -24,7 +24,7 @@ export const architecture = {
         "/api/candles for historical OHLC",
         "/api/trades for devnet program activity",
         "/api/health for RPC status",
-        "/api/agent/signal for OpenCode AI analysis",
+        "/api/agent/signal for Claude or OpenCode market analysis",
         "/api/architecture for product map",
       ],
     },

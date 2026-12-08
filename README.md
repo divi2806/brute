@@ -67,7 +67,7 @@ flowchart TB
 | Liquidation worker | Scans positions and submits candidates. The program recalculates equity and maintenance margin before accepting a liquidation. |
 | Event indexer | Reads finalized program transactions and writes decoded events and a checkpoint to Postgres. A confirmed wallet balance can update before its trade appears in history. |
 
-Choose **Signal → Analyze** in the terminal to request an analysis of recent five-minute candles and the oracle price. The signal API uses OpenCode when configured, falls back to momentum rules, and returns **WAIT** when the data is insufficient. Every position still requires a wallet signature.
+Choose **Signal → Analyze** in the terminal to request an analysis of recent five-minute candles and the oracle price. The signal API supports Claude and OpenCode, falls back to momentum rules, and returns **WAIT** when the data is insufficient. Every position still requires a wallet signature.
 
 ## Run locally
 
@@ -131,7 +131,7 @@ The local terminal can deposit, open, close and withdraw with a funded wallet. R
 | Faucet | `BRUTE_FAUCET_AUTHORITY` is the mint authority’s secret key in JSON byte-array format. Use the hosted faucet for the public mint. |
 | Trigger keeper | Set `BRUTE_TRIGGER_ORDERS_ENABLED=true` on the API and keeper. Give the worker its registered signer via `KEEPER_KEYPAIR_PATH` or `KEEPER_PRIVATE_KEY`. It needs devnet SOL. `PYTH_API_KEY` enables the optional Hermes relay. |
 | Liquidator | Give this worker a separate funded devnet signer. It uses the same signer variable names in its own environment. |
-| Signal provider | `OPENCODE_API_KEY` enables model-backed signals. `LLM_BASE_URL` and `LLM_MODEL` select a compatible endpoint and model. |
+| Signal provider | Set `ANTHROPIC_API_KEY` for Claude and optionally `ANTHROPIC_MODEL`. For OpenCode, set `OPENCODE_API_KEY`. `LLM_BASE_URL` and `LLM_MODEL` select a compatible endpoint and model. |
 
 Start each configured worker from `brute/app` in its own process, using the indexer command above with `WORKER_ROLE=keeper` or `WORKER_ROLE=liquidator`. For a deployment with your own mint and authorities, follow the [devnet release runbook](docs/devnet-release.md).
 

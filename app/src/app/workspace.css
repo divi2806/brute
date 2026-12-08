@@ -2120,11 +2120,12 @@ body:has(.paper-home) .masthead .wallet-trigger {
     grid-template-columns: 1.6fr 1fr 1fr 1fr;
   }
 }
-img[src^="/logos/markets/"] {
+img[src^="/api/market-icon/"] {
   object-fit: contain;
-  background: #fafafa;
+  background: transparent;
+  filter: grayscale(1);
   border-radius: 50%;
-  padding: 3px;
+  padding: 0;
 }
 .wallet-row img {
   filter: grayscale(1);
@@ -2253,4 +2254,30 @@ body:has(.directory-shell, .exchange-main) {
   .directory-shell :is(.directory-intro, .featured-section, .directory-table) {
     width: 100%;
   }
+}
+
+.br-wallet-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(230px, calc(100vw - 16px));
+  padding: 6px;
+  color: #f3f3f3;
+  background: rgb(22 23 26 / 96%);
+  backdrop-filter: blur(16px);
+  border: 1px solid #414247;
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 35%);
+}
+.br-wallet-info, .br-wallet-popover button { display: flex; align-items: center; gap: 12px; }
+.br-wallet-info { padding: 8px 10px 12px; margin-bottom: 4px; border-bottom: 1px solid #36373b; }
+.br-wallet-info strong, .br-wallet-info span { display: block; }
+.br-wallet-info strong { font: 550 13px/1.5 var(--mono); }
+.br-wallet-info span { color: #acaeb5; font-size: 12px; }
+.br-wallet-popover button { width: 100%; padding: 10px; border-radius: 8px; color: inherit; background: transparent; font-size: 14px; }
+.br-wallet-popover button:hover, .br-wallet-popover button:focus-visible { background: #34353a; }
+.br-wallet-popover p { margin: 6px 10px; font-size: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .br-wallet-popover:popover-open { animation: br-wallet-enter 130ms ease-out; }
+  @keyframes br-wallet-enter { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }
 }

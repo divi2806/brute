@@ -148,7 +148,7 @@ body:has(.terminal-shell) {
   width: 22px;
   height: 22px;
   object-fit: contain;
-  filter: brightness(0) invert(1);
+  filter: grayscale(1);
 }
 .instrument-switch strong {
   font: 650 19px/1 var(--display);
@@ -301,7 +301,7 @@ body:has(.terminal-shell) {
   padding: 0;
   object-fit: contain;
   background: transparent;
-  filter: brightness(0) invert(1);
+  filter: grayscale(1);
 }
 .market-identity, .market-quote { display: grid; gap: 1px; }
 .market-identity strong { display: flex; gap: 6px; align-items: center; }
@@ -742,7 +742,7 @@ body:has(.terminal-shell) {
   background: transparent;
   border-radius: 0;
   padding: 0;
-  filter: brightness(0) invert(1);
+  filter: grayscale(1);
 }
 @media (max-width: 760px) {
   .exchange-header[data-trading] .masthead {

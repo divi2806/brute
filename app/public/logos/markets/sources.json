@@ -1,31 +1,34 @@
 {
-  "apple": {
-    "source": "https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/apple.svg",
-    "brand": "https://www.apple.com"
+  "XAUUSD.svg": {
+    "source": "https://app.hyperliquid.xyz/coins/xyz:GOLD.svg",
+    "file": "gold.svg"
   },
-  "tesla": {
-    "source": "https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/tesla.svg",
-    "brand": "https://www.tesla.com/tesla-gallery"
+  "XAGUSD.svg": {
+    "source": "https://app.hyperliquid.xyz/coins/xyz:SILVER.svg",
+    "file": "silver.svg"
   },
-  "bitcoin": {
-    "source": "https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/bitcoin.svg",
-    "brand": "https://bitcoin.org"
+  "EURUSD.svg": {
+    "source": "https://app.hyperliquid.xyz/coins/xyz:EUR.svg",
+    "file": "euro.svg"
   },
-  "ethereum": {
-    "source": "https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/ethereum.svg",
-    "brand": "https://ethereum.org/en/assets/"
+  "AAPLUSD.svg": {
+    "source": "https://app.hyperliquid.xyz/coins/xyz:AAPL.svg",
+    "file": "apple.svg"
   },
-  "solana": {
-    "source": "https://cdn.jsdelivr.net/npm/simple-icons@13.0.0/icons/solana.svg",
-    "brand": "https://solana.com/branding"
+  "TSLAUSD.svg": {
+    "source": "https://app.hyperliquid.xyz/coins/xyz:TSLA.svg",
+    "file": "tesla.svg"
   },
-  "euro": {
-    "source": "https://github.com/spothq/cryptocurrency-icons/blob/master/svg/black/eur.svg"
+  "BTCUSD.svg": {
+    "source": "https://app.hyperliquid.xyz/coins/BTC.svg",
+    "file": "bitcoin.svg"
   },
-  "gold": {
-    "symbol": "Au"
+  "ETHUSD.svg": {
+    "source": "https://app.hyperliquid.xyz/coins/ETH.svg",
+    "file": "ethereum.svg"
   },
-  "silver": {
-    "symbol": "Ag"
+  "SOLUSD.svg": {
+    "source": "https://app.hyperliquid.xyz/coins/SOL.svg",
+    "file": "solana.svg"
   }
 }

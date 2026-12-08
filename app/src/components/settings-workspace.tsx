@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { FaucetButton } from "./faucet-button";
 import {
   Wallet,
   Coins,
@@ -179,18 +180,6 @@ function SettingsPage({
       action: "Open Trade",
     },
   ];
-
-  const mintBrute = async () => {
-    if (!wallet) throw new Error("Connect wallet first.");
-    const response = await fetch("/api/faucet", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ address: wallet.publicKey.toBase58() }),
-    });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || "Faucet failed.");
-    return payload.signature;
-  };
 
   return (
     <div className="settings-grid grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -406,13 +395,7 @@ function SettingsPage({
             </div>
           </div>
 
-          <Button
-            className="w-full h-10 text-xs font-semibold"
-            disabled={isBusy || !wallet || !BRUTE_MINT}
-            onClick={() => runAction(mintBrute, "Minted 10,000 BRUTE Tokens")}
-          >
-            Mint 10,000 BRUTE
-          </Button>
+          <FaucetButton address={wallet?.publicKey.toBase58()} busy={isBusy} runAction={runAction} />
 
           <div className="mt-4 space-y-3">
             <div>

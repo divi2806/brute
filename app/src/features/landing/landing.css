@@ -197,11 +197,11 @@
     sans-serif;
   letter-spacing: 0.01em;
 }
-.br-landing img[src*="/logos/markets/"] {
+.br-landing img[src*="/api/market-icon/"] {
   background: transparent;
   border-radius: 0;
   padding: 0;
-  filter: grayscale(1) brightness(0) invert(0.91);
+  filter: grayscale(1);
   object-fit: contain;
 }
 .br-plot-grid {

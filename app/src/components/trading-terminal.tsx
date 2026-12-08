@@ -24,6 +24,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { FaucetButton } from "./faucet-button";
 import {
   Coins,
   AlertCircle,
@@ -37,7 +38,6 @@ import { CustomWalletConnect } from "@/components/custom-wallet";
 import { Button } from "@/components/button";
 import { type MarketConfig } from "@/lib/feeds";
 import {
-  BRUTE_MINT,
   closeBrutePosition,
   depositBrute,
   withdrawBrute,
@@ -388,7 +388,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
         body: JSON.stringify({ marketKey: selected.key }),
       });
       const payload = await response.json();
-      if (!response.ok || !payload.signal || !["opencode", "fallback"].includes(payload.source))
+      if (!response.ok || !payload.signal || !["opencode", "anthropic", "fallback"].includes(payload.source))
         throw new Error(payload.error || "Signal unavailable.");
       if (request === signalRequest.current) setAgentSignal(payload);
     } catch (error: any) {
@@ -870,7 +870,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                     </div>
                     <div>
                       <h4 className="text-xs font-bold tracking-tight">
-                        Brute AI Signal
+                        Market signal
                       </h4>
                       <p className="mt-0.5 text-[10px] text-muted-foreground">
                         Devnet analysis from live oracle and recent candles
@@ -1219,28 +1219,7 @@ function MarketSession({ selected }: { selected: MarketConfig }) {
                   </Button>
                 </div>
 
-                <Button
-                  className="mt-3 w-full h-9 text-xs font-semibold"
-                  variant="secondary"
-                  disabled={isBusy || !wallet || !BRUTE_MINT}
-                  onClick={() =>
-                    runAction(async () => {
-                      const response = await fetch("/api/faucet", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          address: wallet!.publicKey.toBase58(),
-                        }),
-                      });
-                      const payload = await response.json();
-                      if (!response.ok)
-                        throw new Error(payload.error || "Faucet failed.");
-                      return payload.signature;
-                    }, "Minted 10,000 BRUTE Tokens")
-                  }
-                >
-                  Mint 10,000 BRUTE
-                </Button>
+                <FaucetButton address={wallet?.publicKey.toBase58()} busy={isBusy} runAction={runAction} />
                 {!wallet && <CustomWalletConnect className="mt-3" />}
               </div>
             )}
@@ -1315,7 +1294,7 @@ function AgentSignalCard({
                 {bias}
               </span>
               <span className="pb-1 font-mono text-xs text-muted-foreground">
-                {source === "opencode" ? "OpenCode AI" : "Momentum rules"}
+                {source === "anthropic" ? "Claude" : source === "opencode" ? "OpenCode AI" : confidence == null ? "Waiting for data" : "Momentum rules"}
               </span>
             </div>
           </div>
@@ -1379,7 +1358,7 @@ function AgentSignalCard({
           </p>
           <p className="text-[11px] leading-relaxed text-neutral-800/90">
             {signal.riskNote ??
-              "Educational devnet signal only. The AI does not place trades."}
+              "Review the data before signing a devnet trade."}
           </p>
         </div>
       </div>

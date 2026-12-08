@@ -101,6 +101,8 @@ model IndexerProgress {
 }
 
 model FaucetClaim {
+  signature String?
+  lastValidBlockHeight Int?
   owner String @id
   claimedAt DateTime @default(now())
 
