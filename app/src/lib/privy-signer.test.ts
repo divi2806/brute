@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  Connection,
   Keypair,
   SystemProgram,
   Transaction,
   TransactionMessage,
   VersionedTransaction,
 } from "@solana/web3.js";
+import { sendBruteTransaction } from "./brute-client";
 import { createPrivySigner } from "./privy-signer";
 
 const owner = Keypair.generate();
@@ -67,4 +69,28 @@ test("Privy must sign the exact transaction for the selected wallet", async () =
     changed.signTransaction(transaction),
     /different transaction/,
   );
+});
+
+test("Wallet-native sends confirm the receipt without signing or broadcasting twice", async t => {
+  const connection = new Connection("https://api.devnet.solana.com");
+  t.mock.method(connection, "getLatestBlockhash", async () => ({
+    blockhash: message.recentBlockhash,
+    lastValidBlockHeight: 123,
+  }));
+  const confirmed = t.mock.method(connection, "confirmTransaction", async () => ({ context: { slot: 1 }, value: { err: null } }));
+  const send = t.mock.fn(async (bytes: Uint8Array) => {
+    const prepared = Transaction.from(bytes);
+    assert.ok(prepared.feePayer?.equals(owner.publicKey));
+    assert.equal(prepared.recentBlockhash, message.recentBlockhash);
+    prepared.partialSign(owner);
+    return prepared.signature!;
+  });
+  const wallet = createPrivySigner(owner.publicKey.toBase58(), async () => assert.fail("Unexpected sign-only request"), send);
+  const tx = new Transaction().add(...message.instructions);
+  const signature = await sendBruteTransaction(connection, wallet, tx);
+  assert.deepEqual(confirmed.mock.calls[0].arguments, [signature, "confirmed"]);
+  assert.equal(send.mock.callCount(), 1);
+  confirmed.mock.mockImplementation(async () => ({ context: { slot: 1 }, value: { err: "AccountNotFound" } }));
+  await assert.rejects(sendBruteTransaction(connection, wallet, tx), /failed on devnet/);
+  assert.equal(send.mock.callCount(), 2);
 });

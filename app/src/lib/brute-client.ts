@@ -61,6 +61,23 @@ export function getProgram(connection: Connection, wallet: AnchorWallet) {
   return new Program(idl, getProvider(connection, wallet));
 }
 
+export async function sendBruteTransaction(connection: Connection, wallet: AnchorWallet, tx: Transaction) {
+  if (!wallet.signAndSend) return getProvider(connection, wallet).sendAndConfirm(tx, []);
+
+  tx.feePayer = wallet.publicKey;
+  tx.recentBlockhash = (await connection.getLatestBlockhash("confirmed")).blockhash;
+  const receipt = await wallet.signAndSend(tx.serialize({ requireAllSignatures: false }));
+  const signature = anchor.utils.bytes.bs58.encode(receipt);
+  let confirmation;
+  try {
+    confirmation = await connection.confirmTransaction(signature, "confirmed");
+  } catch {
+    throw new Error(`Confirmation pending for ${signature}. Check the receipt on Solana devnet before retrying.`);
+  }
+  if (confirmation.value.err) throw new Error(`Transaction failed on devnet: ${signature}`);
+  return signature;
+}
+
 export function getPythPriceFeedAccount(feedKey: FeedKey) {
   const shard = new Uint8Array([0, 0]);
   return PublicKey.findProgramAddressSync(
@@ -128,7 +145,6 @@ export async function depositBrute({
 }) {
   if (!Number.isSafeInteger(Math.round(amount * MICRO)) || Math.round(amount * MICRO) <= 0) throw new Error("Enter a valid collateral amount.");
   const program = getProgram(connection, wallet);
-  const provider = getProvider(connection, wallet);
   const protocol = pdas.protocol();
   const protocolAccount = await (program.account as any).protocol.fetch(protocol);
   const mint: PublicKey = protocolAccount.collateralMint;
@@ -161,7 +177,7 @@ export async function depositBrute({
   if (userIx) tx.add(userIx);
   if (ataIx) tx.add(ataIx);
   tx.add(depositIx);
-  return provider.sendAndConfirm(tx, []);
+  return sendBruteTransaction(connection, wallet, tx);
 }
 
 export async function openBrutePosition({
@@ -180,7 +196,6 @@ export async function openBrutePosition({
   leverage: number;
 }) {
   const program = getProgram(connection, wallet);
-  const provider = getProvider(connection, wallet);
   const marketPda = pdas.market(market);
   const userIx = await getOrCreateUserAccountIx(connection, program, wallet.publicKey);
   const tx = new Transaction();
@@ -203,7 +218,7 @@ export async function openBrutePosition({
       })
       .instruction(),
   );
-  return provider.sendAndConfirm(tx, []);
+  return sendBruteTransaction(connection, wallet, tx);
 }
 
 export async function closeBrutePosition({
@@ -217,7 +232,7 @@ export async function closeBrutePosition({
 }) {
   const program = getProgram(connection, wallet);
   const marketPda = pdas.market(market);
-  return program.methods
+  const tx = await program.methods
     .closePosition()
     .accounts({
       user: wallet.publicKey,
@@ -227,7 +242,8 @@ export async function closeBrutePosition({
       position: pdas.position(wallet.publicKey, marketPda),
       priceUpdate: getPythPriceFeedAccount(market.feedKey),
     })
-    .rpc();
+    .transaction();
+  return sendBruteTransaction(connection, wallet, tx);
 }
 
 export async function withdrawBrute({
@@ -241,7 +257,6 @@ export async function withdrawBrute({
 }) {
   if (!Number.isSafeInteger(Math.round(amount * MICRO)) || Math.round(amount * MICRO) <= 0) throw new Error("Enter a valid collateral amount.");
   const program = getProgram(connection, wallet);
-  const provider = getProvider(connection, wallet);
   const protocol = pdas.protocol();
   const protocolAccount = await (program.account as any).protocol.fetch(protocol);
   const mint: PublicKey = protocolAccount.collateralMint;
@@ -273,7 +288,7 @@ export async function withdrawBrute({
   const tx = new Transaction();
   if (ataIx) tx.add(ataIx);
   tx.add(withdrawIx);
-  return provider.sendAndConfirm(tx, []);
+  return sendBruteTransaction(connection, wallet, tx);
 }
 
 export async function fetchBruteAccount(connection: Connection, wallet: AnchorWallet) {

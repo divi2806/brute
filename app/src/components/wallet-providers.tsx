@@ -8,6 +8,7 @@ import {
 } from "@privy-io/react-auth";
 import {
   toSolanaWalletConnectors,
+  useSignAndSendTransaction,
   useSignMessage,
   useSignTransaction,
   useWallets,
@@ -48,6 +49,7 @@ const config: PrivyClientConfig = {
 function WalletSession({ children }: { children: ReactNode }) {
   const { ready, authenticated, user, login, logout, linkWallet } = usePrivy();
   const { ready: walletsReady, wallets } = useWallets();
+  const { signAndSendTransaction } = useSignAndSendTransaction();
   const { signTransaction } = useSignTransaction();
   const { signMessage } = useSignMessage();
   const linked = wallets.filter((wallet) =>
@@ -65,15 +67,25 @@ function WalletSession({ children }: { children: ReactNode }) {
   const signer = useMemo(
     () =>
       active &&
-      createPrivySigner(active.address, async (transaction) => {
-        const result = await signTransaction({
-          wallet: active,
-          transaction,
-          chain: "solana:devnet",
-        });
-        return result.signedTransaction;
-      }),
-    [active, signTransaction],
+      createPrivySigner(
+        active.address,
+        async (transaction) => {
+          const result = await signTransaction({ wallet: active, transaction, chain: "solana:devnet" });
+          return result.signedTransaction;
+        },
+        active.standardWallet.features["solana:signAndSendTransaction"]
+          ? async (transaction) => {
+              const result = await signAndSendTransaction({
+                wallet: active,
+                transaction,
+                chain: "solana:devnet",
+                options: { preflightCommitment: "confirmed" },
+              });
+              return result.signature;
+            }
+          : undefined,
+      ),
+    [active, signAndSendTransaction, signTransaction],
   );
 
   return (

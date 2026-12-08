@@ -2,11 +2,16 @@ import { Buffer } from "buffer";
 import { PublicKey, Transaction, VersionedTransaction } from "@solana/web3.js";
 import type { AnchorProvider } from "@coral-xyz/anchor";
 
-export type AnchorWallet = AnchorProvider["wallet"];
+type SignAndSend = (transaction: Uint8Array) => Promise<Uint8Array>;
+
+export type AnchorWallet = AnchorProvider["wallet"] & {
+  signAndSend?: SignAndSend;
+};
 
 export function createPrivySigner(
   address: string,
   sign: (bytes: Uint8Array) => Promise<Uint8Array>,
+  signAndSend?: SignAndSend,
 ): AnchorWallet {
   const publicKey = new PublicKey(address);
   async function signTransaction<T extends Transaction | VersionedTransaction>(
@@ -40,6 +45,7 @@ export function createPrivySigner(
   }
   return {
     publicKey,
+    signAndSend,
     signTransaction,
     async signAllTransactions(transactions) {
       for (const transaction of transactions)
