@@ -201,7 +201,6 @@
   background: transparent;
   border-radius: 0;
   padding: 0;
-  filter: grayscale(1);
   object-fit: contain;
 }
 .br-plot-grid {

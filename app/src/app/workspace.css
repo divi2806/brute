@@ -2123,12 +2123,8 @@ body:has(.paper-home) .masthead .wallet-trigger {
 img[src^="/api/market-icon/"] {
   object-fit: contain;
   background: transparent;
-  filter: grayscale(1);
   border-radius: 50%;
   padding: 0;
-}
-.wallet-row img {
-  filter: grayscale(1);
 }
 .market-marks {
   display: flex;
