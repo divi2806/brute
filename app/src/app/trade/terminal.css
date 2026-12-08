@@ -795,9 +795,3 @@ body:has(.terminal-shell) {
   color: #e1e3e7;
   font-variant-numeric: tabular-nums;
 }
-
-@media (min-width: 761px) {
-  body:has(.terminal-shell) .bf-footer {
-    padding-left: clamp(80px, 7.55vw, 130px);
-  }
-}
