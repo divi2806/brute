@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Percent,
   ArrowDownToLine,
+  ArrowUpRight,
 } from "lucide-react";
 import type { AnchorWallet } from "@solana/wallet-adapter-react";
 import type { Connection } from "@solana/web3.js";
@@ -527,8 +528,8 @@ function SettingsPage({
           </div>
         </div>
 
-        <Link className="primary-action" href="/trade">
-          Open trading terminal
+        <Link className="desk-primary justify-center" href="/trade">
+          Open trading terminal <ArrowUpRight size={15} aria-hidden="true" />
         </Link>
       </aside>
     </div>
