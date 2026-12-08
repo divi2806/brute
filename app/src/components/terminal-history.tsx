@@ -2,7 +2,7 @@
 
 import { ArrowUpRight, History } from "lucide-react";
 import { useEffect, useState } from "react";
-import { formatUsd } from "@/lib/utils";
+import { formatPnl, formatUsd } from "@/lib/utils";
 
 type Fill = {
   id: string;
@@ -143,7 +143,7 @@ export function TerminalHistory({
                       pnl ? (pnl > 0 ? "positive" : "negative") : undefined
                     }
                   >
-                    {pnl === null ? "—" : (pnl > 0 ? "+" : "") + formatUsd(pnl)}
+                    {pnl === null ? "—" : formatPnl(pnl)}
                   </td>
                   <td>
                     <a

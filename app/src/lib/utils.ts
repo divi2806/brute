@@ -18,6 +18,17 @@ export function formatUsd(value: number) {
   }).format(value);
 }
 
+const pnlDollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 6,
+  signDisplay: "exceptZero",
+});
+
+export function formatPnl(value: number) {
+  return pnlDollars.format(Math.round(value * MICRO) / MICRO || 0);
+}
+
 export function formatBrute(value: number) {
   return `${new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 2,

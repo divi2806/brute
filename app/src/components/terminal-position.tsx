@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { PriceTick } from "./price-tick";
 import { type MarketConfig } from "@/lib/feeds";
-import { formatUsd, MICRO } from "@/lib/utils";
+import { formatPnl, formatUsd, MICRO } from "@/lib/utils";
 
 type Position = {
   side: number;
@@ -53,7 +53,7 @@ export function TerminalPosition({
   const margin = Number(position.collateralUsd) / MICRO;
   const pnl =
     mark !== null && entry > 0
-      ? ((long ? 1 : -1) * size * (mark - entry)) / entry
+      ? Math.trunc(((long ? 1 : -1) * size * (mark - entry) * MICRO) / entry) / MICRO || 0
       : null;
   const roi = pnl !== null && margin > 0 ? (pnl / margin) * 100 : null;
   const direction = long ? "long" : "short";
@@ -88,13 +88,13 @@ export function TerminalPosition({
           <strong>
             <PriceTick
               value={pnl}
-              label={pnl === null ? "—" : (pnl > 0 ? "+" : "") + formatUsd(pnl)}
+              label={pnl === null ? "—" : formatPnl(pnl)}
             />
           </strong>
           {roi !== null && (
             <span>
               {roi > 0 ? "+" : ""}
-              {roi.toFixed(2)}%
+              {Math.abs(roi) > 0 && Math.abs(roi) < 0.01 ? roi.toPrecision(1) : roi.toFixed(2)}%
             </span>
           )}
         </div>
