@@ -13,7 +13,7 @@ import {
   Transaction,
   Keypair,
 } from "@solana/web3.js";
-import type { AnchorWallet } from "@solana/wallet-adapter-react";
+import type { AnchorWallet } from "@/lib/privy-signer";
 import bruteIdl from "@/lib/brute-idl.json";
 import { FEEDS, MARKETS, feedBytes, type FeedKey, type MarketConfig, symbolBytes } from "@/lib/feeds";
 import { MICRO } from "@/lib/utils";

@@ -48,7 +48,7 @@ import {
 import { formatBrute, formatUsd, MICRO, truncateAddress } from "@/lib/utils";
 
 import { triggerMessage, type TriggerIntent } from "@/lib/trigger-intent";
-import { useWallet } from "@solana/wallet-adapter-react";
+import { useBruteWallet } from "./wallet-context";
 import { TerminalHistory } from "./terminal-history";
 import { useReferenceStats } from "./reference-stats";
 import { referenceSymbol } from "@/lib/reference-market";
@@ -86,17 +86,17 @@ type TriggerOrder = {
 };
 
 export function TradingTerminal({ selected }: { selected: MarketConfig }) {
-  const { publicKey } = useWallet();
+  const { wallet } = useBruteWallet();
   return (
     <MarketSession
-      key={selected.key + (publicKey?.toBase58() ?? "")}
+      key={selected.key + (wallet?.publicKey.toBase58() ?? "")}
       selected={selected}
     />
   );
 }
 
 function MarketSession({ selected }: { selected: MarketConfig }) {
-  const { signMessage } = useWallet();
+  const { signMessage } = useBruteWallet();
   const stats = useReferenceStats(referenceSymbol(selected));
   const {
     connection,

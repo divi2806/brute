@@ -14,7 +14,7 @@ import {
   ArrowDownToLine,
   ArrowUpRight,
 } from "lucide-react";
-import type { AnchorWallet } from "@solana/wallet-adapter-react";
+import type { AnchorWallet } from "@/lib/privy-signer";
 import type { Connection } from "@solana/web3.js";
 import {
   BRUTE_MINT,

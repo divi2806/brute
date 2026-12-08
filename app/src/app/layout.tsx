@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import "@solana/wallet-adapter-react-ui/styles.css";
 import "./globals.css";
 import "./workspace.css";
 import "@/features/landing/film/film.css";

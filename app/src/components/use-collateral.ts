@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
+import { useBruteWallet, connection } from "./wallet-context";
 import { fetchBruteAccount } from "@/lib/brute-client";
 import { MICRO } from "@/lib/utils";
 
 export function useCollateral() {
-  const { connection } = useConnection();
-  const wallet = useAnchorWallet();
+  const { wallet } = useBruteWallet();
   const owner = wallet?.publicKey.toBase58();
   const [account, setAccount] = useState<{
     owner: string;
@@ -27,7 +26,7 @@ export function useCollateral() {
     } catch {
       if (request === generation.current) setAccount(null);
     }
-  }, [connection, owner, wallet]);
+  }, [owner, wallet]);
 
   useEffect(() => {
     refreshAccount();

@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useConnection } from "@solana/wallet-adapter-react";
+import { connection } from "./wallet-context";
 import type { Interest, OracleQuote } from "@/lib/market-snapshot";
 import { MARKETS, FEEDS } from "@/lib/feeds";
 
@@ -40,7 +40,6 @@ export function useMarketData() {
 }
 
 export function MarketDataProvider({ children }: { children: ReactNode }) {
-  const { connection } = useConnection();
   const [interest, setInterest] = useState<Record<string, Interest>>({});
   useEffect(() => {
     let disposed = false;
@@ -70,7 +69,7 @@ export function MarketDataProvider({ children }: { children: ReactNode }) {
       disposed = true;
       clearTimeout(timer);
     };
-  }, [connection]);
+  }, []);
   const [prices, setPrices] = useState<Prices>({});
   const [priceStreamStatus, setPriceStreamStatus] =
     useState<PriceStreamStatus>("connecting");

@@ -1,83 +1,54 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { useWallet } from "@solana/wallet-adapter-react";
-import { WalletReadyState } from "@solana/wallet-adapter-base";
-import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  Loader2,
-  LogOut,
-  Wallet,
-  X,
-} from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Check, Copy, LogOut, Wallet, X } from "lucide-react";
 import { truncateAddress } from "@/lib/utils";
+import { useBruteWallet } from "./wallet-context";
 
 export function CustomWalletConnect({
   className = "",
 }: {
   className?: string;
 }) {
-  const {
-    wallets,
-    wallet,
-    select,
-    connect,
-    disconnect,
-    publicKey,
-    connecting,
-  } = useWallet();
+  const { wallet, login, logout, ready, authenticated } = useBruteWallet();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
-  const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
-  const address = publicKey?.toBase58();
-
-  useEffect(() => {
-    if (address) dialog.current?.close();
-  }, [address]);
-
-  function openDialog() {
-    setOpened(true);
-    setCopied(false);
-    setError("");
-    dialog.current?.showModal();
-  }
+  const address = wallet?.publicKey.toBase58();
 
   return (
     <>
       <button
         type="button"
         className={`wallet-trigger ${className}`}
-        onClick={openDialog}
-        disabled={connecting}
+        disabled={!ready}
+        title={login ? undefined : "Wallet connection is unavailable"}
+        onClick={() => {
+          if (!authenticated) return login?.();
+          setCopied(false);
+          setError("");
+          dialog.current?.showModal();
+        }}
       >
-        {connecting ? (
-          <Loader2 size={15} className="animate-spin" />
-        ) : (
-          <Wallet size={15} />
-        )}
-        {connecting
-          ? "Connecting…"
-          : address
-            ? truncateAddress(address)
+        <Wallet size={15} />
+        {address
+          ? truncateAddress(address)
+          : authenticated
+            ? "Wallet account"
             : "Connect wallet"}
       </button>
       <dialog
         ref={dialog}
         className="wallet-dialog"
         aria-labelledby={title}
-        onClick={(e) => {
-          if (e.target === dialog.current) dialog.current.close();
+        onClick={(event) => {
+          if (event.target === dialog.current) dialog.current?.close();
         }}
       >
         <div className="wallet-sheet">
           <div className="wallet-top">
-            <span className="eyebrow">
-              <i /> Solana devnet
-            </span>
+            <span className="eyebrow">Solana devnet</span>
             <button
               type="button"
               aria-label="Close wallet dialog"
@@ -86,103 +57,52 @@ export function CustomWalletConnect({
               <X size={18} />
             </button>
           </div>
-          <h2 id={title}>{address ? "Your wallet" : "Connect wallet"}</h2>
-          <p>
-            {address
-              ? truncateAddress(address, 8)
-              : "Choose a wallet for your Brute account."}
-          </p>
+          <h2 id={title}>Your Brute wallet</h2>
           {address ? (
             <>
+              <p>{truncateAddress(address, 8)}</p>
               <button
+                type="button"
                 className="wallet-row"
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(address);
                     setCopied(true);
                   } catch {
-                    setError("Copy the address from your wallet.");
+                    setError("Could not copy the address.");
                   }
                 }}
               >
-                {copied ? <Check size={18} /> : <Copy size={18} />}{" "}
+                {copied ? <Check size={18} /> : <Copy size={18} />}
                 {copied ? "Address copied" : "Copy address"}
-              </button>
-              <button
-                className="wallet-row"
-                onClick={async () => {
-                  try {
-                    await disconnect();
-                    dialog.current?.close();
-                  } catch {
-                    setError("Disconnect failed. Try again.");
-                  }
-                }}
-              >
-                <LogOut size={18} /> Disconnect
               </button>
             </>
           ) : (
-            opened &&
-            wallets.map((choice) => {
-              const available =
-                choice.readyState === WalletReadyState.Installed ||
-                choice.readyState === WalletReadyState.Loadable;
-              const contents = (
-                <>
-                  <img src={choice.adapter.icon} alt="" />
-                  <strong>{choice.adapter.name}</strong>
-                  <small>{available ? "Connect" : "Get wallet"}</small>
-                  <ArrowUpRight size={15} />
-                </>
-              );
-              return available ? (
-                <button
-                  className="wallet-row"
-                  key={choice.adapter.name}
-                  onClick={async () => {
-                    try {
-                      if (wallet?.adapter.name === choice.adapter.name)
-                        await connect();
-                      else select(choice.adapter.name);
-                      dialog.current?.close();
-                    } catch {
-                      setError(
-                        "Connection declined. Choose a wallet to try again.",
-                      );
-                    }
-                  }}
-                >
-                  {contents}
-                </button>
-              ) : (
-                <a
-                  className="wallet-row"
-                  key={choice.adapter.name}
-                  href={choice.adapter.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {contents}
-                </a>
-              );
-            })
+            <button
+              type="button"
+              className="wallet-row"
+              onClick={() => {
+                dialog.current?.close();
+                login?.();
+              }}
+            >
+              <Wallet size={18} /> Connect a Solana wallet
+            </button>
           )}
-          {opened &&
-            !address &&
-            !wallets.some((choice) => choice.adapter.name === "Solflare") && (
-              <a
-                className="wallet-row"
-                href="https://solflare.com/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                <img src="/icons/solflare.svg" alt="" />
-                <strong>Solflare</strong>
-                <small>Get wallet</small>
-                <ArrowUpRight size={15} />
-              </a>
-            )}
+          <button
+            type="button"
+            className="wallet-row"
+            onClick={async () => {
+              try {
+                await logout?.();
+                dialog.current?.close();
+              } catch {
+                setError("Disconnect failed. Try again.");
+              }
+            }}
+          >
+            <LogOut size={18} /> Disconnect
+          </button>
           {error && <p role="alert">{error}</p>}
         </div>
       </dialog>

@@ -6,7 +6,7 @@ import { useMarketClock } from "./market-data";
 import { marketPath } from "@/lib/market-path";
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { Connection } from "@solana/web3.js";
-import type { AnchorWallet } from "@solana/wallet-adapter-react";
+import type { AnchorWallet } from "@/lib/privy-signer";
 import { getProgram, pdas, closeBrutePosition, withdrawBrute, BRUTE_MINT } from "@/lib/brute-client";
 import { MARKETS, type MarketConfig } from "@/lib/feeds";
 import { formatBrute, formatUsd, MICRO, truncateAddress } from "@/lib/utils";
