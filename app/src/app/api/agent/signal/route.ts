@@ -7,6 +7,7 @@ import { momentumSignal, signalFeatures, waitingSignal, type Signal } from "@/li
 
 const DEFAULT_BASE_URL = "https://opencode.ai/zen/v1";
 const DEFAULT_MODEL = "kimi-k2.6";
+const CLAUDE_MODEL = "claude-haiku-5-5";
 
 function parseSignalContent(content: string) {
   const cleaned = content.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
@@ -36,7 +37,7 @@ async function modelSignal(provider: Provider, apiKey: string, model: string, in
   const headers = new Headers({ Authorization: "Bearer " + apiKey, "Content-Type": "application/json" });
   if (anthropic) headers.set("anthropic-version", "2026-10-21");
   const body = anthropic
-    ? { model, max_tokens: 512, system: instructions, messages }
+    ? { model, max_tokens: 1024, system: instructions, messages, output_config: model === CLAUDE_MODEL ? { effort: "low" } : undefined }
     : { model, temperature: 0.2, messages: [{ role: "system", content: instructions }, ...messages] };
   try {
     const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
   if (!features) return wait("Waiting for a recent, continuous series of five-minute candles.");
 
   const provider = process.env.ANTHROPIC_API_KEY ? "anthropic" : "opencode";
-  const model = provider === "anthropic" ? process.env.ANTHROPIC_MODEL || "claude-haiku-5-5" : process.env.LLM_MODEL ?? DEFAULT_MODEL;
+  const model = provider === "anthropic" ? process.env.ANTHROPIC_MODEL || CLAUDE_MODEL : process.env.LLM_MODEL ?? DEFAULT_MODEL;
   const key = provider === "anthropic" ? process.env.ANTHROPIC_API_KEY : process.env.OPENCODE_API_KEY;
   if (key) {
     const cacheKey = market.key + ":" + provider;
